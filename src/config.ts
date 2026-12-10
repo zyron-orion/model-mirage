@@ -1,0 +1,131 @@
+import { readFile } from "node:fs/promises";
+import type { ProviderConfig } from "./types.js";
+
+export interface CliOptions {
+  command: string;
+  baseUrl?: string;
+  model?: string;
+  apiKey?: string;
+  claimedModel?: string;
+  configPath?: string;
+  mode: "quick" | "full";
+  json: boolean;
+  format: "markdown" | "json" | "csv";
+  rounds: number;
+  output?: string;
+  timeoutMs: number;
+}
+
+function valueAfter(args: string[], flag: string): string | undefined {
+  const index = args.indexOf(flag);
+  if (index === -1) return undefined;
+  const value = args[index + 1];
+  if (!value || value.startsWith("--")) throw new Error(`Missing value for ${flag}.`);
+  return value;
+}
+
+export function parseArgs(argv: string[]): CliOptions {
+  const [command = "inspect", ...rest] = argv;
+  const timeoutRaw = valueAfter(rest, "--timeout-ms");
+  const timeoutMs = timeoutRaw ? Number(timeoutRaw) : 30_000;
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+    throw new Error("--timeout-ms must be a positive number.");
+  }
+
+  const formatValue = valueAfter(rest, "--format");
+  const format: CliOptions["format"] = rest.includes("--csv") || formatValue === "csv"
+    ? "csv"
+    : rest.includes("--json") || formatValue === "json"
+      ? "json"
+      : "markdown";
+  const roundsRaw = valueAfter(rest, "--rounds");
+  const rounds = roundsRaw ? Number(roundsRaw) : 1;
+  if (!Number.isInteger(rounds) || rounds < 1 || rounds > 5) {
+    throw new Error("--rounds must be an integer between 1 and 5.");
+  }
+
+  return {
+    command,
+    baseUrl: valueAfter(rest, "--base-url") ?? process.env.MODEL_MIRAGE_BASE_URL,
+    model: valueAfter(rest, "--model") ?? process.env.MODEL_MIRAGE_MODEL,
+    apiKey: valueAfter(rest, "--api-key") ?? process.env.MODEL_MIRAGE_API_KEY,
+    claimedModel:
+      valueAfter(rest, "--claimed-model") ??
+      process.env.MODEL_MIRAGE_CLAIMED_MODEL ??
+      valueAfter(rest, "--model") ??
+      process.env.MODEL_MIRAGE_MODEL,
+    configPath: valueAfter(rest, "--config"),
+    mode: rest.includes("--full") ? "full" : "quick",
+    json: format === "json",
+    format,
+    rounds,
+    output: valueAfter(rest, "--output"),
+    timeoutMs,
+  };
+}
+
+function normalizeProvider(raw: unknown, index: number): ProviderConfig {
+  if (!raw || typeof raw !== "object") throw new Error(`Provider at index ${index} must be an object.`);
+  const item = raw as Record<string, unknown>;
+  const baseUrl = typeof item.baseUrl === "string" ? item.baseUrl : typeof item.base_url === "string" ? item.base_url : undefined;
+  const rawModel = typeof item.model === "string" && item.model.trim() ? item.model : undefined;
+  const claimedModel =
+    typeof item.claimedModel === "string"
+      ? item.claimedModel
+      : typeof item.claimed_model === "string"
+        ? item.claimed_model
+        : rawModel;
+  if (!baseUrl) throw new Error(`Provider at index ${index} is missing baseUrl.`);
+  const protocol =
+    item.protocol === "anthropic" || item.protocol === "gemini" || item.protocol === "openai-compatible"
+      ? item.protocol
+      : undefined;
+
+  return {
+    id: typeof item.id === "string" ? item.id : `provider-${index + 1}`,
+    label: typeof item.label === "string" ? item.label : typeof item.name === "string" ? item.name : `Provider ${index + 1}`,
+    baseUrl,
+    model: rawModel ?? "unknown",
+    claimedModel,
+    claimedProvider:
+      typeof item.claimedProvider === "string"
+        ? item.claimedProvider
+        : typeof item.claimed_provider === "string"
+          ? item.claimed_provider
+          : undefined,
+    apiKey: typeof item.apiKey === "string" ? item.apiKey : typeof item.api_key === "string" ? item.api_key : undefined,
+    protocol,
+    headers:
+      item.headers && typeof item.headers === "object" && !Array.isArray(item.headers)
+        ? (item.headers as Record<string, string>)
+        : undefined,
+  };
+}
+
+export async function resolveProviders(options: CliOptions): Promise<ProviderConfig[]> {
+  if (options.configPath) {
+    const text = await readFile(options.configPath, "utf8");
+    const parsed = JSON.parse(text) as unknown;
+    const list = Array.isArray(parsed)
+      ? parsed
+      : parsed && typeof parsed === "object" && Array.isArray((parsed as { providers?: unknown }).providers)
+        ? (parsed as { providers: unknown[] }).providers
+        : undefined;
+    if (!list || list.length === 0) throw new Error("Config must contain a non-empty providers array.");
+    return list.map(normalizeProvider);
+  }
+
+  if (!options.baseUrl) throw new Error("Missing --base-url or MODEL_MIRAGE_BASE_URL.");
+
+  return [
+    {
+      id: "provider-1",
+      label: "Target provider",
+      baseUrl: options.baseUrl,
+      model: options.model ?? "unknown",
+      claimedModel: options.claimedModel,
+      apiKey: options.apiKey,
+      protocol: "openai-compatible",
+    },
+  ];
+}

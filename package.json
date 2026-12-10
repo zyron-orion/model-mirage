@@ -1,0 +1,41 @@
+{
+  "name": "model-mirage",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local-first fingerprinting for LLM provider endpoints. BYOK, no server.",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "model-mirage": "dist/src/cli.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "build:ui": "vite build",
+    "check": "tsc -p tsconfig.json --noEmit",
+    "check:ui": "tsc -p tsconfig.ui.json --noEmit",
+    "test": "node --import tsx --test tests/probes.test.ts tests/router.test.ts tests/scoring.test.ts tests/updates.test.ts tests/upgrades.test.ts",
+    "dev:mock": "node examples/mock-provider.mjs",
+    "dev:ui": "vite --host 127.0.0.1 --port 5173",
+    "preview:ui": "vite preview --host 127.0.0.1 --port 4173",
+    "start": "node dist/src/cli.js"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "tsx": "^4.19.0",
+    "typescript": "^5.8.0",
+    "vite": "^8.4.2"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist-mono": "^5.3.1",
+    "pdf-lib": "^1.17.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "shabnam-font": "^5.0.0"
+  }
+}

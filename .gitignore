@@ -1,0 +1,11 @@
+node_modules/
+dist/
+dist-ui/
+.env
+.env.*
+!.env.example
+providers.local.json
+*.local.json
+coverage/
+.DS_Store
+Thumbs.db

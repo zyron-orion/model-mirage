@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ModelMirage | کانسپت رصدخانه - اجرای تست</title>
+<link rel="stylesheet" href="styles.css">
+<script src="app.js" defer></script>
+</head>
+<body data-page="run.html">
+<div class="bg-fx"></div><div class="bg-grid"></div>
+<div class="shell">
+  <aside class="rail">
+    <a class="rail-logo" href="index.html" aria-label="ModelMirage">M</a>
+    <nav aria-label="اصلی">
+      <a class="rail-link" href="index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg><span class="lbl">داشبورد</span></a>
+      <a class="rail-link" href="providers.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01" stroke-linecap="round"/></svg><span class="lbl">پروایدرها</span><span class="rail-badge">2</span></a>
+      <a class="rail-link" href="run.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5-6-3.5Z" fill="currentColor" stroke="none"/></svg><span class="lbl">اجرا</span></a>
+      <a class="rail-link" href="results.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" stroke-linecap="round"/></svg><span class="lbl">نتیجه‌ها</span><span class="rail-badge">8</span></a>
+      <a class="rail-link" href="updates.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 3v5h-5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lbl">به‌روزرسانی</span></a>
+    </nav>
+    <div class="rail-foot"><span class="rail-dot"></span><span class="rail-avatar">M</span></div>
+  </aside>
+
+  <main class="main fade-up">
+    <header class="topbar">
+      <div class="crumb"><span class="root mono" dir="ltr">ModelMirage</span><span class="sep">/</span><span class="here">آزمایشگاه اجرا</span></div>
+      <div class="top-actions">
+        <span class="concept-chip">کانسپت پیشنهادی B</span>
+        <span class="local-chip">هر پروایدر جدا تست می‌شود</span>
+      </div>
+    </header>
+
+    <div class="page-head">
+      <p class="eyebrow">آزمایشگاه</p>
+      <h1>اجرای تست مدل</h1>
+      <p>مجموعه تست را انتخاب کن، سقف‌ها را تنظیم کن و لاگ زنده را ببین؛ وقتی تمام شد مستقیم به نتیجه‌ها می‌روی.</p>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1.05fr .95fr;gap:14px;align-items:start" class="run-layout">
+      <section class="card" aria-label="تنظیمات اجرا">
+        <div class="card-head"><div><h3>مجموعه تست</h3><small>پروب‌های رفتاری و توانمندی</small></div></div>
+        <div class="suite-grid" data-group>
+          <button type="button" class="suite"><span class="big">8</span><h4>سریع</h4><p>یک دور کوتاه برای بررسی اولیه و مقایسه سریع پروایدرها.</p></button>
+          <button type="button" class="suite" data-default><span class="big">16</span><h4>کامل</h4><p>دو دور کامل؛ شواهد بیشتر و امتیاز قابل‌اعتمادتر.</p></button>
+        </div>
+        <div class="probe-cloud" dir="ltr">
+          <span class="pchip">reasoning-01</span><span class="pchip">instruction-01</span><span class="pchip">coding-01</span><span class="pchip">math-01</span><span class="pchip">identity-01</span><span class="pchip">knowledge-01</span><span class="pchip">multilingual-01</span><span class="pchip">json-01</span>
+        </div>
+
+        <div class="form-grid" style="margin-top:18px">
+          <div class="field"><label for="timeout">مهلت هر درخواست · <span class="mono" id="timeoutVal">30s</span></label><input id="timeout" type="range" min="15" max="60" step="15" value="30" oninput="document.getElementById('timeoutVal').textContent=this.value+'s'"></div>
+          <div class="field-row">
+            <div class="field"><label for="rounds">تعداد دور تست</label><select id="rounds"><option>۱ دور</option><option selected>۲ دور</option></select></div>
+            <div class="field"><label for="maxreq">حداکثر تعداد درخواست</label><input id="maxreq" type="number" value="200" dir="ltr"></div>
+          </div>
+          <div class="field"><label for="budget">سقف توکن (۰ یعنی بدون سقف لوکال)</label><input id="budget" type="number" value="0" dir="ltr"></div>
+        </div>
+
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:16px">
+          <span class="tag">برآورد: <span class="mono">64</span> درخواست</span>
+          <span class="tag blue">هدف: <span class="mono" dir="ltr">gpt-5</span></span>
+          <span class="tag lime">تشخیص کور: خاموش</span>
+        </div>
+      </section>
+
+      <section class="card" aria-label="ترمینال اجرای زنده" style="position:sticky;top:18px">
+        <div class="card-head"><div><h3>نشست اجرا</h3><small>پروب جاری: <span class="mono" id="currentProbe" dir="ltr">reasoning-01</span></small></div><span class="pill warn">LIVE</span></div>
+        <div class="term">
+          <div class="term-head"><span class="tdot r"></span><span class="tdot y"></span><span class="tdot g"></span><span dir="ltr">fingerprint — session.log</span></div>
+          <div id="liveLog"></div>
+          <div><span class="cursor"></span></div>
+        </div>
+        <div class="progress" style="margin-top:14px" aria-hidden="true"><div id="runBar" style="width:0%"></div></div>
+        <div style="display:flex;gap:9px;margin-top:16px">
+          <a class="btn btn-primary" href="results.html" style="flex:1">شروع اجرا ←</a>
+          <button type="button" class="btn btn-danger">توقف</button>
+        </div>
+        <p class="muted" style="font-size:0.8rem;margin:12px 0 0;line-height:1.7">این ترمینال در کانسپت فقط نمایشی است؛ در نسخه واقعی لاگ هر پروب همان‌جا چاپ می‌شود.</p>
+      </section>
+    </div>
+
+    <p class="footer-note">کانسپت پیشنهادی B — نمایشی، بدون اتصال واقعی. روی اپ اصلی اعمال نشده است.</p>
+  </main>
+</div>
+<style>@media (max-width:1080px){.run-layout{grid-template-columns:1fr !important}}</style>
+</body>
+</html>

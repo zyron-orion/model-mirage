@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ModelMirage | کانسپت رصدخانه - پروایدرها</title>
+<link rel="stylesheet" href="styles.css">
+<script src="app.js" defer></script>
+</head>
+<body data-page="providers.html">
+<div class="bg-fx"></div><div class="bg-grid"></div>
+<div class="shell">
+  <aside class="rail">
+    <a class="rail-logo" href="index.html" aria-label="ModelMirage">M</a>
+    <nav aria-label="اصلی">
+      <a class="rail-link" href="index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg><span class="lbl">داشبورد</span></a>
+      <a class="rail-link" href="providers.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01" stroke-linecap="round"/></svg><span class="lbl">پروایدرها</span><span class="rail-badge">2</span></a>
+      <a class="rail-link" href="run.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5-6-3.5Z" fill="currentColor" stroke="none"/></svg><span class="lbl">اجرا</span></a>
+      <a class="rail-link" href="results.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" stroke-linecap="round"/></svg><span class="lbl">نتیجه‌ها</span><span class="rail-badge">8</span></a>
+      <a class="rail-link" href="updates.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 3v5h-5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lbl">به‌روزرسانی</span></a>
+    </nav>
+    <div class="rail-foot"><span class="rail-dot"></span><span class="rail-avatar">M</span></div>
+  </aside>
+
+  <main class="main fade-up">
+    <header class="topbar">
+      <div class="crumb"><span class="root mono" dir="ltr">ModelMirage</span><span class="sep">/</span><span class="here">پروایدرها</span></div>
+      <div class="top-actions">
+        <span class="concept-chip">کانسپت پیشنهادی B</span>
+        <label class="search-pill"><input type="search" placeholder="فیلتر پروایدرها…"><kbd>⌘K</kbd></label>
+        <span class="local-chip">کلید فقط در این تب می‌ماند</span>
+      </div>
+    </header>
+
+    <div class="page-head" style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px;justify-content:space-between">
+      <div>
+        <p class="eyebrow">ایستگاه‌های تحت رصد</p>
+        <h1>پروایدرها</h1>
+        <p>هر سرویس یک ردیف تمیز است؛ فقط پروایدر انتخاب‌شده فرم ویرایش را باز می‌کند.</p>
+      </div>
+      <button type="button" class="btn btn-primary">＋ افزودن پروایدر</button>
+    </div>
+
+    <div class="filters" data-group>
+      <button type="button" data-default>همه</button>
+      <button type="button">متصل</button>
+      <button type="button">تست‌نشده</button>
+      <button type="button">خطادار</button>
+    </div>
+
+    <section aria-label="فهرست پروایدرها">
+      <article class="prow selected">
+        <span class="avatar av1">G</span>
+        <div class="who"><strong>پروایدر هدف</strong><span class="url" dir="ltr">http://127.0.0.1:8787/v1</span></div>
+        <div class="meta">
+          <span class="tag mono" dir="ltr">gpt-5</span>
+          <span class="tag blue">OpenAI-compatible</span>
+          <span class="pill ok">متصل · 11ms</span>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm">تست اتصال</button>
+        <button type="button" class="icon-btn" aria-label="حذف"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18" stroke-linecap="round"/></svg></button>
+      </article>
+
+      <article class="prow">
+        <span class="avatar av2">L</span>
+        <div class="who"><strong>پروایدر پشتیبان</strong><span class="url" dir="ltr">http://127.0.0.1:11434/v1</span></div>
+        <div class="meta">
+          <span class="tag mono" dir="ltr">llama3.1</span>
+          <span class="tag blue">OpenAI-compatible</span>
+          <span class="pill neutral">تست‌نشده</span>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm">تست اتصال</button>
+        <button type="button" class="icon-btn" aria-label="حذف"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18" stroke-linecap="round"/></svg></button>
+      </article>
+
+      <button type="button" class="add-row">＋ یک ایستگاه جدید بساز</button>
+    </section>
+
+    <article class="card" style="margin-top:16px" aria-label="ویرایش پروایدر انتخاب‌شده">
+      <div class="card-head"><div><h3>ویرایش: پروایدر هدف</h3><small>تغییرات فقط در همین تب ذخیره می‌شوند</small></div><span class="pill ok">انتخاب‌شده</span></div>
+      <div class="form-grid">
+        <div class="field-row">
+          <div class="field"><label for="label">نام نمایشی</label><input id="label" value="پروایدر هدف"></div>
+          <div class="field"><label for="proto">پروتکل اتصال</label><select id="proto"><option>OpenAI-compatible</option><option>Anthropic Messages</option><option>Google Gemini</option></select></div>
+        </div>
+        <div class="field"><label for="url">آدرس پایه</label><input id="url" dir="ltr" value="http://127.0.0.1:8787/v1"></div>
+        <div class="field-row">
+          <div class="field"><label for="model">مدل ادعایی</label><input id="model" dir="ltr" value="gpt-5"></div>
+          <div class="field"><label for="key">کلید API</label><input id="key" type="password" dir="ltr" placeholder="برای مدل لوکال خالی بگذار"></div>
+        </div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:9px;margin-top:16px">
+        <button type="button" class="btn btn-primary">تست اتصال</button>
+        <button type="button" class="btn btn-ghost">تشخیص کور</button>
+        <span class="muted" style="align-self:center;font-size:0.82rem">هویت ادعایی تا پایان جمع‌آوری شواهد پنهان می‌ماند.</span>
+      </div>
+    </article>
+
+    <p class="footer-note">کانسپت پیشنهادی B — نمایشی، بدون اتصال واقعی. روی اپ اصلی اعمال نشده است.</p>
+  </main>
+</div>
+</body>
+</html>
