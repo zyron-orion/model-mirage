@@ -1,56 +1,91 @@
 # ModelMirage UI direction
 
-Reading this as: a dark intelligence lab for AI model verification.
-Charcoal surfaces, violet-to-blue neon accents, green for success, with
-3D motion (spinning glass cube, mouse tilt on hero/verdict cards). Persian
-RTL is the default locale; numbers use Latin digits in both locales.
-Concept-B features live on the main app: dashboard bento, evidence gauge,
-live probe terminal, sparklines, provider filter chips, probe chips,
-timeout slider, and claimed-vs-observed comparison.
+Reading this as: a local-first LLM fingerprinting console for technical analysts,
+in a dark intelligence-lab language, dial **ENERGY 2 / RHYTHM 2 / MOTION 1**.
+Persian RTL is the default locale; numbers use Latin digits in both locales.
+
+## Where the identity comes from
+
+The product answers one question: *is this endpoint really serving the model it
+claims?* Everything on screen exists to make evidence inspectable, so the
+interface treats measured values as the hero and decoration as the servant.
+Violet and blue mark the two things worth a glance: the primary action and the
+evidence trail. Green marks a verified claim. Nothing else is allowed a color.
+
+- **Glow is a focal tool, not a texture.** Dashboard: the hero banner only.
+  Results: the verdict card only. Every other surface is matte. This is why the
+  eye lands on the hero and on the verdict instead of on a field of glow.
+- **The gradient is reserved for the primary action** (`--grad-primary`). A
+  gradient on every button would erase the difference between "run a
+  fingerprint" and "export CSV".
+- **Dark is the product's medium, not a trend.** Key handling, wire probes, and
+  latency readings are the subject matter; the console is where that work
+  happens. There is no light theme to toggle, and none is claimed.
 
 ## Visual system
 
-- **Surfaces:** charcoal-navy background (`#0b0e1a`) with glassy dark cards
-  (`#12172b`, subtle top highlight), indigo borders (`#242e52`), 16px radii.
-- **Ink & accent:** near-white text (`#eef1fb`), violet-blue gradient primary
-  buttons (`#8b5cff` to `#3e9bff`), neon cyan (`#22d3ee`) as the third stop
-  for the gauge, top family bar, sparklines, avatars, and focus rings.
-- **Focal cards:** the hero banner and verdict card go deeper black-navy
-  (`#070a16`) with violet/blue radial glow and a soft neon outer shadow.
-- **Status color:** green (ok / consistent), amber (partial / testing), red
-  (error / mismatch), always paired with text so color is never the only signal.
-- **Typography:** Shabnam is the bundled Persian sans (default locale, RTL);
-  English uses a system sans stack with serif display headings (Copernicus /
-  Georgia fallback, echoing Claude). Geist Mono is reserved for endpoints,
-  model names, scores, latency, and raw evidence.
-- **Tables:** OpenRouter models/activity style — compact 0.9rem rows, muted
-  uppercase headers, hover row highlight, mono identifiers, pill statuses.
-- **Motion:** 3D hover tilts on cards, a spinning glass cube, mouse-tilt
-  hero/verdict cards with layered depth, an animated probability bar, and
-  a pulsing local-status dot. All non-essential motion stops under
-  `prefers-reduced-motion`.
+- **Surfaces:** charcoal-navy ramp. `--bg #080a13` page, `--surface #10142a`
+  panel, `--surface-2/3` for raised and selected states, `--surface-inset
+  #0b0f20` for fields and logs. Borders do the elevation work; a single
+  `--shadow-float` is kept for genuinely floating layers (search results).
+- **Ink:** `--text #eef1fb`, `--text-2 #b6bfd8`, `--text-3 #8992b0`. The three
+  levels are all AA or better on every surface they sit on (5.9:1 lowest).
+- **Palette cap:** charcoal neutrals + violet `#8b5cff`, blue `#3e9bff`, green
+  `#2fd27d`, with amber `#f5b544` and red `#ff6b6b` only as warning and error
+  semantics. Five hues never compete for attention in one view.
+- **Radius scale:** 18px page cards, 14px panels, 10px controls, 8px inline
+  chips. Pills are reserved for status and filter chips, so a rounded shape
+  still means "this is a state or a filter".
+- **Status color is never alone.** Every state ships a label: verdict pills,
+  `conn-chip`, `.status.ok/.error`, and the connection line under each provider.
+- **Typography:** Shabnam for Persian (bundled, RTL default), the system sans
+  stack for English, Geist Mono for machine data only: base URLs, model ids,
+  probe ids, token counts, latencies, scores. Mono signals "verbatim value",
+  not "technical aesthetic".
 
 ## Layout
 
-- Desktop: a 92px dark icon rail (violet gradient logo, icon nav with tiny
-  labels and count badges, compact session status at the bottom), a sticky
-  blurred topbar whose title follows the current page, then exactly one
-  page at a time, starting with the dashboard bento:
-  - **Providers:** slim dark hero with run CTA, then provider cards in a
-    two-column grid with icon-only reorder actions and two-column field rows.
-  - **Run test:** one centered card (suite, timeout, rounds, guardrails, run).
-  - **Results:** KPI strip (only after a run), verdict, evidence, scores and
-    tables at full width; session/recent-runs/security cards form a strip at
-    the bottom of this page instead of a competing third column.
-  - **Updates:** one centered card.
-  Finishing a run switches automatically to Results.
-- Narrow screens: sidebar collapses to a horizontal nav, hero and workspace
-  stack, KPIs reflow to 2 columns, tables scroll horizontally.
+Desktop: a 264px rail on the inline-start edge (right in Persian) with a brand
+block, grouped destinations (`Workspace`, `System`), count badges, and a local
+status foot. The rail collapses to a 76px icon rail at 1020px and becomes a
+horizontal bar at 700px; the current page is marked by shape, weight, and color
+so it survives icon-only.
 
-## Accessibility commitments
+Then a sticky single topbar: search and tools only. Page titles live inside the
+page, where they belong, so nothing is stated twice.
 
-- Visible labels for every field; native buttons and inputs.
-- Visible focus indicator (violet outline, ≥3:1 contrast).
-- Text contrast at least 4.5:1 for normal text on light surfaces.
-- Empty, loading, and error states each carry a next action.
-- Minimum 44px touch targets where the layout allows.
+- **Dashboard** has one job: say whether the last run can be trusted, then let
+  you start the next one. Hero with the claimed endpoint and the primary action,
+  quick actions, four real metrics, recent runs, verdict with evidence gauge,
+  provider states, live probe log, and the security note.
+- **Providers** is the configuration surface: filter chips with a live count,
+  one card per endpoint, and a run strip at the bottom that states the request
+  count before you commit.
+- **Run test** is a single centered card, ordered the way the run happens:
+  suite, probe chips, timeout, rounds, limits, run, live log, fallback check.
+- **Results** leads with the verdict, then the evidence that produced it:
+  family similarity, evidence lines, score breakdown, anti-spoofing findings,
+  drift, comparison, and the raw execution table.
+- **Updates** is one centered card: repository, version, dataset, scoring state,
+  the check button, and an advanced override folded into `details`.
+
+The results empty state is a real workflow: configure, run, review, with each
+step linking to its page.
+
+## Data honesty
+
+Every number in the interface comes from a run in this browser. With no run,
+values show `-` and say so; a sparkline appears only for a series that exists
+(latency). No invented activity, no placeholder people, no delta percentages,
+no "coming soon" controls. The live log is the real probe stream, and the
+`session.log` header shows how many lines the current session holds.
+
+## Accessibility
+
+Visible labels for every field, native buttons and inputs, one `h1` per page
+with `h2` panels and `h3` steps, landmarks (`rail` nav, `main`, `footer`),
+`aria-current` on the active destination, `aria-live` on progress, keyboard
+reachable search (`Ctrl K`) with `Escape` to close, visible focus ring on every
+control, 38-40px control heights on desktop and 44px nav targets on narrow
+screens, and all motion (tilt, gauge fill, transitions) disabled under
+`prefers-reduced-motion`.

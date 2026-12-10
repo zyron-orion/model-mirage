@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactElement } from "react";
 import { getProbeSuite } from "../src/fingerprint/probes";
 import { assessProvider, familyLabel } from "../src/fingerprint/scoring";
 import { executeProbe } from "../src/providers/executeProbe";
@@ -240,6 +240,27 @@ const STRINGS = {
     statusMismatch: "Mismatch detected",
     statusUnknown: "Unknown model",
     statusInconclusive: "Inconclusive",
+    navGroupWorkspace: "Workspace",
+    navGroupSystem: "System",
+    leadDashboard: "Verdict, providers, and probe activity in one pass.",
+    leadProviders: "The endpoints you audit, with their connection state.",
+    leadRun: "Pick the suite and limits, then run each provider separately.",
+    leadResults: "Evidence-weighted estimates for the latest run.",
+    leadUpdates: "Release checks that run only when you ask.",
+    searchPlaceholder: "Search providers or pages",
+    searchEmpty: "Nothing matches that search.",
+    searchPages: "Pages",
+    searchProvidersGroup: "Providers",
+    quickActions: "Quick actions",
+    systemStatus: "System status",
+    sysScoring: "Scoring",
+    sysStorage: "Runs stored",
+    noProviderMatch: "No provider matches this filter.",
+    clearFilters: "Clear filters",
+    statConfigured: "of {n} configured",
+    statPerProvider: "{n} per provider",
+    statSuccessRate: "{p} success",
+    plannedRequests: "{n} requests planned",
   },
   fa: {
     brandSubtitle: "اثرانگشت‌یابی لوکال پروایدر",
@@ -443,6 +464,27 @@ const STRINGS = {
     statusMismatch: "ناسازگاری تشخیص داده شد",
     statusUnknown: "مدل ناشناخته",
     statusInconclusive: "نامشخص",
+    navGroupWorkspace: "فضای کاری",
+    navGroupSystem: "سیستم",
+    leadDashboard: "حکم، پروایدرها و فعالیت تست‌ها در یک نگاه.",
+    leadProviders: "اندپوینت‌هایی که بررسی می‌کنی، همراه وضعیت اتصالشان.",
+    leadRun: "مجموعه تست و محدودیت‌ها را انتخاب کن و هر پروایدر را جدا اجرا کن.",
+    leadResults: "برآوردهای مبتنی بر شواهد برای آخرین اجرا.",
+    leadUpdates: "بررسی نسخه‌ها، فقط وقتی خودت درخواست کنی.",
+    searchPlaceholder: "جست‌وجوی پروایدر یا صفحه",
+    searchEmpty: "چیزی با این جست‌وجو پیدا نشد.",
+    searchPages: "صفحه‌ها",
+    searchProvidersGroup: "پروایدرها",
+    quickActions: "دسترسی سریع",
+    systemStatus: "وضعیت سیستم",
+    sysScoring: "امتیازدهی",
+    sysStorage: "اجراهای ذخیره‌شده",
+    noProviderMatch: "هیچ پروایدری با این فیلتر پیدا نشد.",
+    clearFilters: "پاک‌کردن فیلترها",
+    statConfigured: "از {n} پروایدر تنظیم‌شده",
+    statPerProvider: "{n} در هر پروایدر",
+    statSuccessRate: "نرخ موفقیت {p}",
+    plannedRequests: "{n} درخواست برنامه‌ریزی‌شده",
   },
 } as const;
 
@@ -600,9 +642,9 @@ function EvidenceGauge({ value, label, caption }: { value: number; label: string
       <svg viewBox="0 0 200 112" fill="none" aria-hidden="true">
         <defs>
           <linearGradient id={gradId} x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" stopColor="#3E9BFF" />
-            <stop offset="0.55" stopColor="#22D3EE" />
-            <stop offset="1" stopColor="#F2C14E" />
+            <stop offset="0" stopColor="#8B5CFF" />
+            <stop offset="0.55" stopColor="#3E9BFF" />
+            <stop offset="1" stopColor="#22D3EE" />
           </linearGradient>
         </defs>
         <path d="M20 102 A80 80 0 0 1 180 102" stroke="currentColor" strokeOpacity="0.12" strokeWidth="14" strokeLinecap="round" />
@@ -634,6 +676,73 @@ function sparkPoints(values: number[]): string {
     .join(" ");
 }
 
+function Sparkline({ values, tone }: { values: number[]; tone: string }) {
+  return (
+    <svg className={`sparkline tone-${tone}`} viewBox="0 0 120 34" preserveAspectRatio="none" aria-hidden="true">
+      <polyline
+        points={sparkPoints(values)}
+        fill="none"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        vectorEffect="non-scaling-stroke"
+      />
+    </svg>
+  );
+}
+
+function StatCard({
+  label,
+  value,
+  series,
+  tone,
+  note,
+}: {
+  label: string;
+  value: string;
+  series: number[];
+  tone: "violet" | "blue" | "green" | "amber";
+  note: string;
+}) {
+  return (
+    <article className={`stat tone-${tone}`}>
+      <p className="stat-label">{label}</p>
+      <p className="stat-value mono">{value}</p>
+      {series.length > 1 ? <Sparkline values={series} tone={tone} /> : <p className="stat-empty">{note}</p>}
+    </article>
+  );
+}
+
+function FamilyBars({
+  families,
+  locale,
+  limit,
+}: {
+  families: ProviderAssessment["families"];
+  locale: Locale;
+  limit: number;
+}) {
+  if (!families.length) return <p className="body-text muted">-</p>;
+  return (
+    <div className="bars">
+      {families.slice(0, limit).map((family, index) => (
+        <div className="bar-row" key={family.family}>
+          <div className="bar-head">
+            <span>{familyLabel(family.family)}</span>
+            <strong className="mono">{formatPercent(locale, family.probability)}</strong>
+          </div>
+          <div className="bar-track" aria-hidden="true">
+            <span
+              className={index === 0 ? "bar-fill lead" : "bar-fill"}
+              style={{ width: `${Math.max(2, family.probability)}%` }}
+            />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function App() {
   const [locale, setLocale] = useState<Locale>(() =>
     readStorage("modelmirage-lang") === "en" ? "en" : "fa",
@@ -641,7 +750,9 @@ export function App() {
   const t: Strings = STRINGS[locale];
   const [activeSection, setActiveSection] = useState<NavSection>(() => {
     const hash = window.location.hash.replace("#", "");
-    return hash === "dashboard" || hash === "run" || hash === "results" || hash === "updates" ? hash : "dashboard";
+    return hash === "dashboard" || hash === "providers" || hash === "run" || hash === "results" || hash === "updates"
+      ? hash
+      : "dashboard";
   });
   const [providers, setProviders] = useState<ProviderDraft[]>(() => initialProviders(locale));
   const [connections, setConnections] = useState<Record<string, ConnectionStatus>>({});
@@ -682,6 +793,9 @@ export function App() {
   const [updateNotice, setUpdateNotice] = useState("");
   const [updateError, setUpdateError] = useState("");
   const cancelRef = useRef(false);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const [jumpQuery, setJumpQuery] = useState("");
+  const [jumpOpen, setJumpOpen] = useState(false);
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -700,6 +814,18 @@ export function App() {
     };
     window.addEventListener("hashchange", syncFromHash);
     return () => window.removeEventListener("hashchange", syncFromHash);
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        searchRef.current?.focus();
+        setJumpOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
   const selected = assessments[selectedIndex] ?? assessments[0];
@@ -1116,981 +1242,1585 @@ export function App() {
 
   function renderTerminal(limit: number) {
     return (
-      <div className="terminal" aria-label={t.dashLiveLog}>
-        <div className="term-head">
-          <span className="tdot r" aria-hidden="true" />
-          <span className="tdot y" aria-hidden="true" />
-          <span className="tdot g" aria-hidden="true" />
-          <span className="mono" dir="ltr">session.log</span>
-          <span className="term-live">LIVE</span>
+      <div className="log" aria-label={t.dashLiveLog}>
+        <div className="log-head">
+          <span className="mono" dir="ltr">
+            session.log
+          </span>
+          <span className="log-count mono">{formatNumber(locale, liveLog.length)}</span>
         </div>
         {liveLog.length ? (
-          liveLog.slice(-limit).map((line, index) => (
-            <div className="term-line" key={`${line.probeId}-${line.time}-${index}`}>
-              <span className="term-time">{line.time}</span>
-              <span className={line.ok ? "term-ok" : "term-err"}>{line.ok ? t.ok : "ERR"}</span>
-              <span className="term-id" dir="ltr">{line.probeId}</span>
-              <span className="term-ms">{formatNumber(locale, line.latencyMs)}ms</span>
-            </div>
-          ))
+          <ol className="log-body">
+            {liveLog.slice(-limit).map((line, index) => (
+              <li className="log-line" key={`${line.probeId}-${line.time}-${index}`}>
+                <span className="log-time mono" dir="ltr">
+                  {line.time}
+                </span>
+                <span className={line.ok ? "log-ok" : "log-err"}>{line.ok ? t.ok : "ERR"}</span>
+                <span className="log-id mono" dir="ltr">
+                  {line.probeId}
+                </span>
+                <span className="log-ms mono" dir="ltr">
+                  {formatNumber(locale, line.latencyMs)}ms
+                </span>
+              </li>
+            ))}
+          </ol>
         ) : (
-          <p className="term-empty">{t.progressReady}</p>
+          <p className="log-empty">{t.noRunData}</p>
         )}
       </div>
     );
   }
 
+  const connectedCount = providers.filter((provider) => connections[provider.id]?.state === "ok").length;
+  const plannedRequests = providers.length * getProbeSuite(mode).length * rounds;
+  const jumpNeedle = jumpQuery.trim().toLowerCase();
+  const pageMatches = jumpNeedle
+    ? ([
+        ["dashboard", t.navDashboard],
+        ["providers", t.navProviders],
+        ["run", t.navRun],
+        ["results", t.navResults],
+        ["updates", t.navUpdates],
+      ] as Array<[NavSection, string]>).filter(([, label]) => label.toLowerCase().includes(jumpNeedle))
+    : [];
+  const providerMatches = jumpNeedle
+    ? providers
+        .filter((provider) =>
+          `${provider.label} ${provider.baseUrl} ${provider.model}`.toLowerCase().includes(jumpNeedle),
+        )
+        .slice(0, 5)
+    : [];
+  const jumpHasResults = pageMatches.length + providerMatches.length > 0;
+
+  function goToProviderFromSearch(provider: ProviderDraft) {
+    setProviderFilter("all");
+    setProviderQuery(provider.label);
+    selectSection("providers");
+    setJumpQuery("");
+    setJumpOpen(false);
+  }
+
+  function submitSearch() {
+    const firstPage = pageMatches[0];
+    const firstProvider = providerMatches[0];
+    if (firstPage) {
+      selectSection(firstPage[0]);
+      setJumpQuery("");
+      setJumpOpen(false);
+      return;
+    }
+    if (firstProvider) goToProviderFromSearch(firstProvider);
+  }
+
+  const navItems: Array<{ key: NavSection; label: string; icon: ReactElement; badge?: string }> = [
+    {
+      key: "dashboard",
+      label: t.navDashboard,
+      icon: (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+          <rect x="3" y="3" width="7.5" height="7.5" rx="2" />
+          <rect x="13.5" y="3" width="7.5" height="7.5" rx="2" />
+          <rect x="3" y="13.5" width="7.5" height="7.5" rx="2" />
+          <rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2" />
+        </svg>
+      ),
+    },
+    {
+      key: "providers",
+      label: t.navProviders,
+      badge: formatNumber(locale, providers.length),
+      icon: (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="6.5" rx="2" />
+          <rect x="3" y="13.5" width="18" height="6.5" rx="2" />
+          <path d="M7 7.25h.01M7 16.75h.01" strokeLinecap="round" />
+        </svg>
+      ),
+    },
+    {
+      key: "run",
+      label: t.navRun,
+      icon: (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M10 8.5v7l6-3.5-6-3.5Z" fill="currentColor" stroke="none" />
+        </svg>
+      ),
+    },
+    {
+      key: "results",
+      label: t.navResults,
+      badge: allExecutions.length ? formatNumber(locale, allExecutions.length) : undefined,
+      icon: (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+          <path d="M4 20V11M10 20V5M16 20v-6M22 20H2" strokeLinecap="round" />
+        </svg>
+      ),
+    },
+    {
+      key: "updates",
+      label: t.navUpdates,
+      icon: (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+          <path d="M20 12a8 8 0 1 1-2.34-5.66M20 3v5h-5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      ),
+    },
+  ];
+
   return (
-    <div className={`app-shell view-${activeSection}`}>
-      <aside className="orr-sidebar">
-        <a className="brand" href="#dashboard" aria-label="ModelMirage" onClick={() => selectSection("dashboard")}>
-          <span className="brand-mark" aria-hidden="true">M</span>
-          <span>
+    <div className="app" data-section={activeSection}>
+      <aside className="rail">
+        <a className="brand" href="#dashboard" onClick={() => selectSection("dashboard")} aria-label="ModelMirage">
+          <span className="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 40 40" fill="none">
+              <defs>
+                <linearGradient id="mm-brand-grad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stopColor="#a78bfa" />
+                  <stop offset="0.55" stopColor="#8b5cf6" />
+                  <stop offset="1" stopColor="#3e9bff" />
+                </linearGradient>
+              </defs>
+              <path
+                d="M7 30V12.5c0-1.1 1.3-1.6 2-.8l11 12.4 11-12.4c.7-.8 2-.3 2 .8V30"
+                stroke="url(#mm-brand-grad)"
+                strokeWidth="4.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </span>
+          <span className="brand-text">
             <strong>ModelMirage</strong>
             <small>{t.brandSubtitle}</small>
           </span>
-          <svg className="brand-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round"/></svg>
         </a>
-        <p className="side-section-label">{t.workspaceLabel}</p>
-        <nav className="side-nav" aria-label="Workspace">
-          <a
-            href="#dashboard"
-            className={activeSection === "dashboard" ? "active" : undefined}
-            aria-current={activeSection === "dashboard" ? "location" : undefined}
-            onClick={() => selectSection("dashboard")}
-          >
-            <svg className="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>
-            {t.navDashboard}
-          </a>
-          <a
-            href="#providers"
-            className={activeSection === "providers" ? "active" : undefined}
-            aria-current={activeSection === "providers" ? "location" : undefined}
-            onClick={() => selectSection("providers")}
-          >
-            <svg className="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01" strokeLinecap="round"/></svg>
-            {t.navProviders}
-            <span className="nav-badge mono">{formatNumber(locale, providers.length)}</span>
-          </a>
-          <a
-            href="#run"
-            className={activeSection === "run" ? "active" : undefined}
-            aria-current={activeSection === "run" ? "location" : undefined}
-            onClick={() => selectSection("run")}
-          >
-            <svg className="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5-6-3.5Z" fill="currentColor" stroke="none"/></svg>
-            {t.navRun}
-          </a>
-          <a
-            href="#results"
-            className={activeSection === "results" ? "active" : undefined}
-            aria-current={activeSection === "results" ? "location" : undefined}
-            onClick={() => selectSection("results")}
-          >
-            <svg className="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" strokeLinecap="round"/></svg>
-            {t.navResults}
-            {allExecutions.length ? <span className="nav-badge mono">{formatNumber(locale, allExecutions.length)}</span> : null}
-          </a>
-          <a
-            href="#updates"
-            className={activeSection === "updates" ? "active" : undefined}
-            aria-current={activeSection === "updates" ? "location" : undefined}
-            onClick={() => selectSection("updates")}
-          >
-            <svg className="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 3v5h-5" strokeLinecap="round" strokeLinejoin="round"/></svg>
-            {t.navUpdates}
-            <span className="nav-badge nav-badge-blue">{t.navBadgeLocal}</span>
-          </a>
+
+        <nav className="rail-nav" aria-label={t.workspaceLabel}>
+          <p className="rail-label">{t.navGroupWorkspace}</p>
+          {navItems.slice(0, 4).map((item) => (
+            <a
+              key={item.key}
+              href={`#${item.key}`}
+              className={activeSection === item.key ? "rail-item active" : "rail-item"}
+              aria-current={activeSection === item.key ? "page" : undefined}
+              onClick={() => selectSection(item.key)}
+            >
+              <span className="rail-icon">{item.icon}</span>
+              <span className="rail-text">{item.label}</span>
+              {item.badge ? <span className="rail-badge mono">{item.badge}</span> : null}
+            </a>
+          ))}
+          <p className="rail-label">{t.navGroupSystem}</p>
+          {navItems.slice(4).map((item) => (
+            <a
+              key={item.key}
+              href={`#${item.key}`}
+              className={activeSection === item.key ? "rail-item active" : "rail-item"}
+              aria-current={activeSection === item.key ? "page" : undefined}
+              onClick={() => selectSection(item.key)}
+            >
+              <span className="rail-icon">{item.icon}</span>
+              <span className="rail-text">{item.label}</span>
+            </a>
+          ))}
         </nav>
-        <div className="side-status">
-          <strong><span className="status-dot" aria-hidden="true" />{t.sidebarStatus}</strong>
-          <span className="side-version mono" dir="ltr">v{APP_VERSION}</span>
-          <span className="side-security">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-3 8.2-7 10-4-1.8-7-5.4-7-10V6l7-3Z" strokeLinejoin="round"/><path d="m9 12 2 2 4-4" strokeLinecap="round" strokeLinejoin="round"/></svg>
-            {t.securityTitle}
-          </span>
+
+        <div className="rail-foot">
+          <div className="rail-status">
+            <span className="status-dot" aria-hidden="true" />
+            <span>
+              <strong>{isRunning ? t.testingConnection : t.sidebarStatus}</strong>
+              <small className="mono" dir="ltr">
+                v{APP_VERSION}
+              </small>
+            </span>
+          </div>
+          <p className="rail-note">{t.localPill}</p>
         </div>
       </aside>
 
-      <div className="orr-main">
+      <div className="main">
         <header className="topbar">
-          <div className="topbar-title">
-            <h1>{activeSection === "dashboard" ? t.navDashboard : activeSection === "providers" ? t.navProviders : activeSection === "run" ? t.navRun : activeSection === "results" ? t.navResults : t.navUpdates}</h1>
-            <p>{t.consoleTitle}</p>
-          </div>
-          {activeSection === "providers" ? (
-          <div className="topbar-search">
-            <label className="sr-only" htmlFor="provider-search">{t.searchProviders}</label>
-            <input
-              id="provider-search"
-              value={providerQuery}
-              onChange={(event) => setProviderQuery(event.target.value)}
-              placeholder={t.searchProviders}
-              autoComplete="off"
-            />
-            <span className="search-kbd" aria-hidden="true">⌘K</span>
-          </div>
-          ) : null}
-        <div className="topbar-actions">
-          <button
-            type="button"
-            className="button secondary compact update-top-button"
-            onClick={() => { selectSection("updates"); void checkUpdates(); }}
-            disabled={isCheckingUpdates}
+          <div
+            className="search"
+            role="search"
+            onFocus={() => setJumpOpen(true)}
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setJumpOpen(false);
+            }}
           >
-            {isCheckingUpdates ? t.checkingUpdates : t.navUpdates}
-          </button>
-          <div className="language-switch" role="group" aria-label={t.languageLabel}>
+            <span className="search-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9">
+                <circle cx="11" cy="11" r="7" />
+                <path d="m16.5 16.5 4 4" strokeLinecap="round" />
+              </svg>
+            </span>
+            <label className="sr-only" htmlFor="global-search">
+              {t.searchPlaceholder}
+            </label>
+            <input
+              id="global-search"
+              ref={searchRef}
+              value={jumpQuery}
+              onChange={(event) => {
+                setJumpQuery(event.target.value);
+                setJumpOpen(event.target.value.trim().length > 0);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  event.preventDefault();
+                  setJumpQuery("");
+                  setJumpOpen(false);
+                }
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  submitSearch();
+                }
+              }}
+              placeholder={t.searchPlaceholder}
+              autoComplete="off"
+              spellCheck={false}
+              aria-expanded={jumpOpen && jumpNeedle.length > 0}
+              aria-controls="search-results"
+              role="combobox"
+              aria-autocomplete="list"
+            />
+            <kbd className="search-kbd mono" aria-hidden="true">
+              Ctrl K
+            </kbd>
+
+            {jumpOpen && jumpNeedle ? (
+              <div className="search-pop" id="search-results" role="listbox" aria-label={t.searchPlaceholder}>
+                {pageMatches.length ? (
+                  <>
+                    <p className="search-group">{t.searchPages}</p>
+                    {pageMatches.map(([key, label]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        role="option"
+                        aria-selected={activeSection === key}
+                        className="search-result"
+                        onClick={() => {
+                          selectSection(key);
+                          setJumpQuery("");
+                          setJumpOpen(false);
+                        }}
+                      >
+                        <span>{label}</span>
+                        <span className="search-result-kind" dir="ltr">#{key}</span>
+                      </button>
+                    ))}
+                  </>
+                ) : null}
+                {providerMatches.length ? (
+                  <>
+                    <p className="search-group">{t.searchProvidersGroup}</p>
+                    {providerMatches.map((provider) => (
+                      <button
+                        key={provider.id}
+                        type="button"
+                        role="option"
+                        aria-selected={false}
+                        className="search-result"
+                        onClick={() => goToProviderFromSearch(provider)}
+                      >
+                        <span>{provider.label}</span>
+                        <span className="search-result-kind mono" dir="ltr">
+                          {provider.model || provider.baseUrl || "-"}
+                        </span>
+                      </button>
+                    ))}
+                  </>
+                ) : null}
+                {!jumpHasResults ? <p className="search-empty">{t.searchEmpty}</p> : null}
+              </div>
+            ) : null}
+          </div>
+
+          <div className="topbar-tools">
             <button
               type="button"
-              aria-pressed={locale === "fa"}
-              className={locale === "fa" ? "active" : ""}
-              onClick={() => changeLocale("fa")}
+              className="icon-button"
+              onClick={() => {
+                selectSection("updates");
+                void checkUpdates();
+              }}
+              disabled={isCheckingUpdates}
+              aria-label={isCheckingUpdates ? t.checkingUpdates : t.checkUpdates}
+              title={t.checkUpdates}
             >
-              فارسی
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" aria-hidden="true">
+                <path d="M20 12a8 8 0 1 1-2.34-5.66M20 3v5h-5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
             </button>
-            <button
-              type="button"
-              aria-pressed={locale === "en"}
-              className={locale === "en" ? "active" : ""}
-              onClick={() => changeLocale("en")}
-            >
-              English
-            </button>
+            <div className="lang-switch" role="group" aria-label={t.languageLabel}>
+              <button
+                type="button"
+                aria-pressed={locale === "fa"}
+                className={locale === "fa" ? "active" : undefined}
+                onClick={() => changeLocale("fa")}
+              >
+                فارسی
+              </button>
+              <button
+                type="button"
+                aria-pressed={locale === "en"}
+                className={locale === "en" ? "active" : undefined}
+                onClick={() => changeLocale("en")}
+              >
+                EN
+              </button>
+            </div>
           </div>
-          <span className="local-pill">{t.localPill}</span>
-        </div>
-      </header>
+        </header>
 
-      {activeSection === "providers" ? (
-      <section className="hero-banner" aria-labelledby="hero-title">
-        <div className="hero-copy">
-          <p className="hero-kicker">{t.heroKicker}</p>
-          <h2 id="hero-title">{t.heroTitle}</h2>
-          <p className="hero-body">{t.heroBody}</p>
-          <div className="hero-actions">
-            <a className="button hero-primary" href="#run" onClick={() => selectSection("run")}>
-              {t.runFingerprint}
-              <svg className="hero-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" strokeLinecap="round" strokeLinejoin="round"/></svg>
-            </a>
-            <button type="button" className="button hero-ghost" onClick={loadMockDemo} disabled={isRunning}>
-              {t.loadMock}
-            </button>
-          </div>
-        </div>
-        <div className="hero-card tilt3d" aria-hidden="true" onMouseMove={handleTilt} onMouseLeave={resetTilt}>
-          <div className="hero-card-head">
-            <span>{t.heroCardTitle}</span>
-            <Cube3d />
-            <span className="hero-live-dot" />
-          </div>
-          <div className="hero-row">
-            <span>{t.claimedModel}</span>
-            <strong className="mono" dir="ltr">{providers[0]?.model || "—"}</strong>
-          </div>
-          <div className="hero-row">
-            <span>{t.baseUrl}</span>
-            <strong className="mono hero-row-value" dir="ltr">{providers[0]?.baseUrl || "—"}</strong>
-          </div>
-          <div className="hero-row">
-            <span>{t.probeSuite}</span>
-            <strong>{mode === "full" ? t.full : t.quick}</strong>
-          </div>
-          <div className="hero-row">
-            <span>{t.configuredProviders}</span>
-            <strong className="mono">{formatNumber(locale, providers.length)}</strong>
-          </div>
-          <p className="hero-card-hint">{t.heroCardHint}</p>
-        </div>
-      </section>
-      ) : null}
-
-      {activeSection === "results" && assessments.length ? (
-      <section className="kpi-strip" aria-label={t.resultsTitle}>
-        <div className="kpi-card">
-          <span>{t.kpiProviders}</span>
-          <strong>{assessments.length ? formatNumber(locale, assessments.length) : "—"}</strong>
-          <small>{assessments.length ? t.noRunData.replace(t.noRunData, "") || "" : t.noRunData}</small>
-        </div>
-        <div className="kpi-card">
-          <span>{t.kpiExecutions}</span>
-          <strong>{allExecutions.length ? formatNumber(locale, allExecutions.length) : "—"}</strong>
-        </div>
-        <div className="kpi-card">
-          <span>{t.kpiSuccessful}</span>
-          <strong>{allExecutions.length ? formatNumber(locale, successfulExecutions.length) : "—"}</strong>
-        </div>
-        <div className="kpi-card">
-          <span>{t.kpiAvgLatency}</span>
-          <strong>{averageLatencyMs === null ? "—" : `${formatNumber(locale, averageLatencyMs)}ms`}</strong>
-        </div>
-        <div className="kpi-card">
-          <span>{t.kpiTokens}</span>
-          <strong>{reportedTokens ? formatNumber(locale, reportedTokens) : "—"}</strong>
-        </div>
-      </section>
-      ) : null}
-
-      {(error || notice) ? (
-        <div className="global-alerts">
-          {error ? (
-            <div className="alert error" role="alert">
-              <strong>{t.checkSettings}</strong>
-              <span>{error}</span>
+        <main id="top" className="page">
+          {(error || notice) ? (
+            <div className="notice-stack">
+              {error ? (
+                <div className="alert error" role="alert">
+                  <strong>{t.checkSettings}</strong>
+                  <span>{error}</span>
+                </div>
+              ) : null}
+              {notice ? (
+                <div className="alert success" role="status">
+                  {notice}
+                </div>
+              ) : null}
             </div>
           ) : null}
-          {notice ? <div className="alert success" role="status">{notice}</div> : null}
-        </div>
-      ) : null}
 
-      <main id="top" className="workspace">
-        <section className="dashboard-panel" id="dashboard" aria-labelledby="dash-title">
-          <div className="dash-head">
-            <p className="eyebrow">{t.heroKicker}</p>
-            <h2 id="dash-title">{t.dashTitle}</h2>
-            <p>{t.heroBody}</p>
-          </div>
-          <div className="dash-grid">
-            <article className="card db5">
-              <div className="dash-card-head">
-                <div><h3>{t.resultsTitle}</h3><small>{t.mostLikely}</small></div>
-                {selected ? <span className={`verdict-pill ${selected.status}`}>{statusText(selected.status)}</span> : null}
-              </div>
-              <EvidenceGauge value={selected ? selected.scores.evidenceQuality : 0} label={selected ? formatPercent(locale, selected.scores.evidenceQuality) : "—"} caption={t.evidenceQuality} />
-              {selected ? (
-                <p className="dash-verdict-model"><span className="mono" dir="ltr">{selected.claimedModel}</span><span className="muted">· {t.claimedFamily}: {familyLabel(selected.claimedFamily)}</span></p>
-              ) : (
-                <>
-                  <p className="hint dash-center-text">{t.dashNoRun}</p>
-                  <div className="dash-center-actions"><button type="button" className="button primary" onClick={() => selectSection("run")}>{t.navRun}</button></div>
-                </>
-              )}
-            </article>
-
-            <article className="card db4">
-              <div className="dash-card-head">
-                <div><h3>{t.navProviders}</h3><small>{t.configuredProviders}: {formatNumber(locale, providers.length)}</small></div>
-                <button type="button" className="button ghost compact" onClick={() => selectSection("providers")}>{t.navProviders}</button>
-              </div>
-              <div className="dash-provider-list">
-                {providers.map((provider) => {
-                  const conn = connections[provider.id] ?? { state: "idle" as ConnectionState, message: "" };
-                  return (
-                    <button type="button" className="dash-provider" key={provider.id} onClick={() => selectSection("providers")}>
-                      <span className="provider-avatar" aria-hidden="true">{(provider.model.trim().charAt(0) || provider.label.trim().charAt(0) || "M").toUpperCase()}</span>
-                      <span className="dash-provider-who"><strong>{provider.label}</strong><span className="mono" dir="ltr">{provider.baseUrl} · {provider.model}</span></span>
-                      <span className={`dotc ${conn.state}`} aria-hidden="true" />
-                      <span className="dash-provider-status">{conn.message || t.notTested}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </article>
-
-            <article className="card db3">
-              <div className="dash-card-head"><div><h3>{t.dashQuickRun}</h3><small>{t.probeSuite}</small></div></div>
-              <div className="seg-ctl" role="group" aria-label={t.probeSuite}>
-                <button type="button" aria-pressed={mode === "quick"} className={mode === "quick" ? "active" : ""} onClick={() => setMode("quick")}>{t.quick}</button>
-                <button type="button" aria-pressed={mode === "full"} className={mode === "full" ? "active" : ""} onClick={() => setMode("full")}>{t.full}</button>
-              </div>
-              <button type="button" className="play-cta" onClick={() => selectSection("run")} aria-label={t.runFingerprint}>
-                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7L8 5Z" /></svg>
-              </button>
-              <p className="hint dash-center-text">{formatNumber(locale, providers.length * getProbeSuite(mode).length * rounds)} {t.kpiExecutions}</p>
-            </article>
-
-            <div className="kpi-card db3"><span>{t.kpiProviders}</span><strong>{assessments.length ? formatNumber(locale, assessments.length) : "—"}</strong><svg className="spark" viewBox="0 0 120 34" preserveAspectRatio="none" aria-hidden="true"><polyline points={sparkPoints(latencyValues)} fill="none" stroke="#8B5CFF" strokeWidth="2.5" /></svg></div>
-            <div className="kpi-card db3"><span>{t.kpiExecutions}</span><strong>{allExecutions.length ? formatNumber(locale, allExecutions.length) : "—"}</strong><svg className="spark" viewBox="0 0 120 34" preserveAspectRatio="none" aria-hidden="true"><polyline points={sparkPoints(latencyValues)} fill="none" stroke="#3E9BFF" strokeWidth="2.5" /></svg></div>
-            <div className="kpi-card db3"><span>{t.kpiSuccessful}</span><strong>{allExecutions.length ? formatNumber(locale, successfulExecutions.length) : "—"}</strong><svg className="spark" viewBox="0 0 120 34" preserveAspectRatio="none" aria-hidden="true"><polyline points={sparkPoints(latencyValues)} fill="none" stroke="#2FD27D" strokeWidth="2.5" /></svg></div>
-            <div className="kpi-card db3"><span>{t.kpiAvgLatency}</span><strong>{averageLatencyMs === null ? "—" : `${formatNumber(locale, averageLatencyMs)}ms`}</strong><svg className="spark" viewBox="0 0 120 34" preserveAspectRatio="none" aria-hidden="true"><polyline points={sparkPoints(latencyValues)} fill="none" stroke="#F5B544" strokeWidth="2.5" /></svg></div>
-
-            <article className="card db7">
-              <div className="dash-card-head"><div><h3>{t.mostLikely}</h3><small>{t.resultsIntro}</small></div><button type="button" className="button ghost compact" onClick={() => selectSection("results")}>{t.navResults}</button></div>
-              {selected ? (
-                <div className="family-bars">
-                  {selected.families.slice(0, 5).map((family, index) => (
-                    <div className="family-row" key={family.family}>
-                      <div className="family-label-row"><span>{familyLabel(family.family)}</span><strong>{formatPercent(locale, family.probability)}</strong></div>
-                      <div className="bar-track" aria-hidden="true"><div className={index === 0 ? "bar-fill top" : "bar-fill"} style={{ width: `${Math.max(2, family.probability)}%` }} /></div>
-                    </div>
-                  ))}
-                </div>
-              ) : <p className="hint">{t.dashNoRun}</p>}
-            </article>
-
-            <article className="card db5">
-              <div className="dash-card-head"><div><h3>{t.dashLiveLog}</h3><small>{t.fallbackLogLabel}</small></div><span className={isRunning ? "pill-live on" : "pill-live"}>LIVE</span></div>
-              {renderTerminal(6)}
-            </article>
-
-            <article className="card db7">
-              <div className="dash-card-head"><div><h3>{t.recentRuns}</h3></div></div>
-              {runHistory.length ? (
-                <ol className="recent-list">
-                  {[...runHistory].slice(-5).reverse().map((snapshot) => (
-                    <li key={snapshot.verificationId}>
-                      <strong>{snapshot.providerLabel}</strong>
-                      <span>{snapshot.claimedModel || "—"}</span>
-                      <small>{new Intl.DateTimeFormat(locale === "fa" ? "fa-IR-u-nu-latn" : "en-US", { dateStyle: "medium", timeStyle: "short" }).format(new Date(snapshot.timestamp))}{" · "}{formatPercent(locale, snapshot.evidenceQuality)}</small>
-                    </li>
-                  ))}
-                </ol>
-              ) : <p className="hint">{t.noRecentRuns}</p>}
-            </article>
-
-            <article className="card db5">
-              <div className="dash-card-head"><div><h3>{t.securityTitle}</h3></div></div>
-              <p className="hint inspector-copy">{t.securityBody}</p>
-              <span className="local-pill dash-security-chip">{t.localPill}</span>
-            </article>
-          </div>
-        </section>
-
-        <aside className="config-panel" id="providers" aria-labelledby="providers-title">
-          <div className="panel-heading">
-            <div>
-              <h2 id="providers-title">{t.providersTitle}</h2>
-              <p>{t.providersIntro}</p>
-            </div>
-            <div className="page-head-actions">
-              <button type="button" className="button secondary compact" onClick={loadMockDemo} disabled={isRunning}>
-                {t.loadMock}
-              </button>
-              <button type="button" className="button primary compact" onClick={addProvider} disabled={isRunning}>
-                {t.add}
-              </button>
-            </div>
-          </div>
-
-          <div className="filters" role="group" aria-label={t.providersTitle}>
-            {(([["all", t.filterAll], ["ok", t.filterConnected], ["idle", t.filterUntested], ["error", t.filterError]]) as const).map(([key, label]) => (
-              <button key={key} type="button" className={providerFilter === key ? "fchip active" : "fchip"} aria-pressed={providerFilter === key} onClick={() => setProviderFilter(key)}>{label}</button>
-            ))}
-          </div>
-
-          <div className="provider-list">
-            {visibleProviders.map(({ provider, index }) => {
-              const connection = connections[provider.id] ?? { state: "idle" as ConnectionState, message: "" };
-              return (
-                <section className={`provider-card ${connection.state}`} key={provider.id} aria-labelledby={`${provider.id}-title`}>
-                  <div className="provider-card-head">
-                    <div className="provider-title-wrap">
-                      <span className="provider-avatar" aria-hidden="true">
-                        {(provider.model.trim().charAt(0) || provider.label.trim().charAt(0) || "M").toUpperCase()}
-                      </span>
-                      <span className="provider-title-text">
-                        <h3 id={`${provider.id}-title`}>{index === 0 ? t.primaryTarget : t.comparisonFallback}</h3>
-                        <span className="provider-order">{t.order} {formatNumber(locale, index + 1)}</span>
-                      </span>
-                    </div>
-                    <div className="icon-actions">
-                      <button
-                        type="button"
-                        className="button ghost compact"
-                        onClick={() => moveProvider(provider.id, -1)}
-                        disabled={index === 0 || isRunning}
-                        aria-label={fill(t.moveUp, { label: provider.label })}
-                      >
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6" strokeLinecap="round" strokeLinejoin="round"/></svg>
+          {activeSection === "dashboard" ? (
+            <div className="stack">
+              <div className="dash-top">
+                <section className="hero" aria-labelledby="dash-title">
+                  <div className="hero-copy">
+                    <p className="kicker">{t.heroKicker}</p>
+                    <h1 id="dash-title">{t.heroTitle}</h1>
+                    <p className="hero-body">{t.heroBody}</p>
+                    <div className="hero-actions">
+                      <button type="button" className="btn btn-primary" onClick={() => selectSection("run")}>
+                        {t.runFingerprint}
                       </button>
-                      <button
-                        type="button"
-                        className="button ghost compact"
-                        onClick={() => moveProvider(provider.id, 1)}
-                        disabled={index === providers.length - 1 || isRunning}
-                        aria-label={fill(t.moveDown, { label: provider.label })}
-                      >
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6" strokeLinecap="round" strokeLinejoin="round"/></svg>
-                      </button>
-                      <button
-                        type="button"
-                        className="button ghost compact danger"
-                        onClick={() => removeProvider(provider.id)}
-                        disabled={providers.length === 1 || isRunning}
-                        aria-label={fill(t.removeProvider, { label: provider.label })}
-                      >
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" strokeLinecap="round"/></svg>
+                      <button type="button" className="btn btn-ghost" onClick={loadMockDemo} disabled={isRunning}>
+                        {t.loadMock}
                       </button>
                     </div>
                   </div>
-
-                  <div className="field">
-                    <label htmlFor={`${provider.id}-label`}>{t.label}</label>
-                    <input
-                      id={`${provider.id}-label`}
-                      value={provider.label}
-                      onChange={(event) => updateProvider(provider.id, { label: event.target.value })}
-                      autoComplete="off"
-                    />
-                  </div>
-                  <div className="field">
-                    <label htmlFor={`${provider.id}-url`}>{t.baseUrl}</label>
-                    <input
-                      id={`${provider.id}-url`}
-                      dir="ltr"
-                      value={provider.baseUrl}
-                      onChange={(event) => updateProvider(provider.id, { baseUrl: event.target.value })}
-                      placeholder="https://provider.example/v1"
-                      inputMode="url"
-                      autoComplete="off"
-                      spellCheck={false}
-                    />
-                  </div>
-                  <div className="field-row">
-                  <div className="field">
-                    <label htmlFor={`${provider.id}-model`}>{t.claimedModel}</label>
-                    <input
-                      id={`${provider.id}-model`}
-                      dir="ltr"
-                      value={provider.model}
-                      onChange={(event) => updateProvider(provider.id, { model: event.target.value })}
-                      placeholder="gpt-5, qwen3-max, deepseek-chat..."
-                      autoComplete="off"
-                      spellCheck={false}
-                    />
-                  </div>
-                  <div className="field">
-                    <label htmlFor={`${provider.id}-protocol`}>{t.protocol}</label>
-                    <select
-                      id={`${provider.id}-protocol`}
-                      dir="ltr"
-                      value={provider.protocol ?? "openai-compatible"}
-                      onChange={(event) =>
-                        updateProvider(provider.id, {
-                          protocol: event.target.value as ProviderDraft["protocol"],
-                        })
-                      }
-                    >
-                      <option value="openai-compatible">{t.protocolOpenAi}</option>
-                      <option value="anthropic">{t.protocolAnthropic}</option>
-                      <option value="gemini">{t.protocolGemini}</option>
-                    </select>
-                  </div>
-                  </div>
-                  <div className="field">
-                    <label htmlFor={`${provider.id}-key`}>{t.apiKey}</label>
-                    <input
-                      id={`${provider.id}-key`}
-                      dir="ltr"
-                      type={showKeys ? "text" : "password"}
-                      value={provider.apiKey}
-                      onChange={(event) => updateProvider(provider.id, { apiKey: event.target.value })}
-                      placeholder={t.apiKeyPlaceholder}
-                      autoComplete="off"
-                    />
-                  </div>
-
-                  <label className="check-row">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(provider.blind)}
-                      onChange={(event) => updateProvider(provider.id, { blind: event.target.checked })}
-                    />
-                    <span>
-                      <strong>{t.blindMode}</strong>
-                      <small>{t.blindHint}</small>
-                    </span>
-                  </label>
-
-                  <div className="provider-footer">
-                    <button
-                      type="button"
-                      className="button secondary"
-                      onClick={() => void testConnection(provider)}
-                      disabled={connection.state === "testing" || isRunning}
-                    >
-                      {connection.state === "testing" ? t.testingConnection : t.testConnection}
-                    </button>
-                    <span className={`connection-status ${connection.state}`} role="status">
-                      {connection.message || t.notTested}
-                    </span>
+                  <div className="hero-visual tilt3d" aria-hidden="true" onMouseMove={handleTilt} onMouseLeave={resetTilt}>
+                    <div className="hero-orbit">
+                      <span className="orbit-ring" />
+                      <Cube3d />
+                    </div>
+                    <dl className="hero-facts">
+                      <div>
+                        <dt>{t.claimedModel}</dt>
+                        <dd className="mono" dir="ltr">
+                          {providers[0]?.model || "-"}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>{t.baseUrl}</dt>
+                        <dd className="mono hero-truncate" dir="ltr" title={providers[0]?.baseUrl}>
+                          {providers[0]?.baseUrl || "-"}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>{t.probeSuite}</dt>
+                        <dd>{mode === "full" ? t.full : t.quick}</dd>
+                      </div>
+                    </dl>
                   </div>
                 </section>
-              );
-            })}
-          </div>
 
-          <label className="check-row">
-            <input type="checkbox" checked={showKeys} onChange={(event) => setShowKeys(event.target.checked)} />
-            {t.showKeys}
-          </label>
-
-          <section className="run-box" id="run" aria-labelledby="run-title">
-            <h2 id="run-title">{t.runTitle}</h2>
-            <fieldset className="mode-group">
-              <legend>{t.probeSuite}</legend>
-              <label>
-                <input type="radio" name="probe-mode" checked={mode === "quick"} onChange={() => setMode("quick")} />
-                {t.quick}
-              </label>
-              <label>
-                <input type="radio" name="probe-mode" checked={mode === "full"} onChange={() => setMode("full")} />
-                {t.full}
-              </label>
-            </fieldset>
-
-            <div className="probe-cloud" dir="ltr" aria-label={t.probeSuite}>
-              {getProbeSuite(mode).map((probe) => (
-                <span className="pchip" key={probe.id}>{probe.id}</span>
-              ))}
-            </div>
-
-            <div className="field">
-              <label htmlFor="timeout">{t.timeout} · <span className="mono">{formatNumber(locale, timeoutMs / 1000)}s</span></label>
-              <input id="timeout" className="timeout-range" type="range" min={15} max={60} step={15} value={timeoutMs / 1000} onChange={(event) => setTimeoutMs(Number(event.target.value) * 1000)} />
-            </div>
-
-            <div className="field">
-              <label htmlFor="rounds">{t.rounds}</label>
-              <select id="rounds" value={rounds} onChange={(event) => setRounds(Number(event.target.value))}>
-                <option value={1}>{t.oneRound}</option>
-                <option value={2}>{t.twoRounds}</option>
-              </select>
-            </div>
-
-            <div className="guardrails-grid">
-              <div className="field">
-                <label htmlFor="max-requests">{t.maxRequests}</label>
-                <input
-                  id="max-requests"
-                  dir="ltr"
-                  type="number"
-                  min={1}
-                  max={1000}
-                  value={maxRequests}
-                  onChange={(event) => setMaxRequests(Math.max(1, Number(event.target.value) || 1))}
-                />
-              </div>
-              <div className="field">
-                <label htmlFor="token-budget">{t.tokenBudget}</label>
-                <input
-                  id="token-budget"
-                  dir="ltr"
-                  type="number"
-                  min={0}
-                  step={1000}
-                  value={tokenBudget}
-                  onChange={(event) => setTokenBudget(Math.max(0, Number(event.target.value) || 0))}
-                />
-              </div>
-            </div>
-
-            {isRunning ? (
-              <button type="button" className="button danger run-button" onClick={() => { cancelRef.current = true; setProgress(t.stopping); }}>
-                {t.stop}
-              </button>
-            ) : (
-              <button type="button" className="button primary run-button" onClick={() => void runFingerprint()} disabled={providers.length === 0}>
-                {t.runFingerprint}
-              </button>
-            )}
-            <div className="run-terminal">{renderTerminal(9)}</div>
-            <p className="progress-text" role="status" aria-live="polite">{progress || t.progressReady}</p>
-
-            <button
-              type="button"
-              className="button secondary full-width"
-              onClick={() => void runFallbackCheck()}
-              disabled={providers.length < 2 || isRunning || isFallbackRunning}
-            >
-              {isFallbackRunning ? t.fallbackChecking : t.fallbackButton}
-            </button>
-            {providers.length < 2 ? <p className="hint">{t.fallbackHint}</p> : null}
-            {fallbackLog.length ? (
-              <ol className="fallback-log" aria-label={t.fallbackLogLabel}>
-                {fallbackLog.map((line, index) => <li key={`${line}-${index}`}>{line}</li>)}
-              </ol>
-            ) : null}
-          </section>
-
-          <section className="run-box update-box" id="updates" aria-labelledby="updates-title">
-            <h2 id="updates-title">{t.updatesTitle}</h2>
-            <p className="hint update-intro">{t.updatesIntro}</p>
-            <p className="version-line">
-              <span>{t.officialRepository}</span>
-              <strong dir="ltr">{githubRepository || GITHUB_REPOSITORY}</strong>
-            </p>
-            <p className="version-line">
-              <span>{t.currentVersion}</span>
-              <strong dir="ltr">{APP_VERSION}</strong>
-            </p>
-            <details className="advanced-repo">
-              <summary>{t.advancedRepository}</summary>
-              <div className="field">
-                <label htmlFor="github-repository">{t.githubRepository}</label>
-                <input
-                  id="github-repository"
-                  dir="ltr"
-                  value={githubRepository}
-                  onChange={(event) => {
-                    setGithubRepository(event.target.value);
-                    if (event.target.value.trim()) {
-                      writeStorage("modelmirage-github-repo", event.target.value);
-                    } else {
-                      removeStorage("modelmirage-github-repo");
-                    }
-                    setUpdateInfo(null);
-                    setUpdateNotice("");
-                    setUpdateError("");
-                  }}
-                  placeholder="owner/model-mirage"
-                  autoComplete="off"
-                  spellCheck={false}
-                />
-              </div>
-            </details>
-            <button
-              type="button"
-              className="button secondary full-width"
-              onClick={() => void checkUpdates()}
-              disabled={isCheckingUpdates}
-            >
-              {isCheckingUpdates ? t.checkingUpdates : t.checkUpdates}
-            </button>
-            {updateNotice ? (
-              <div className="alert success update-alert" role="status">{updateNotice}</div>
-            ) : null}
-            {updateError ? (
-              <div className="alert error update-alert" role="alert">{updateError}</div>
-            ) : null}
-            {updateInfo?.updateAvailable ? (
-              <div className="update-available" role="status">
-                <strong>
-                  {fill(t.updateAvailable, { latest: updateInfo.latestVersion, current: updateInfo.currentVersion })}
-                </strong>
-                <span>{updateInfo.releaseName}</span>
-                <div className="update-actions">
-                  <a className="button primary" href={updateInfo.downloadUrl} target="_blank" rel="noreferrer">
-                    {t.downloadUpdate}
-                  </a>
-                  <a className="button secondary" href={updateInfo.releaseUrl} target="_blank" rel="noreferrer">
-                    {t.viewRelease}
-                  </a>
-                </div>
-              </div>
-            ) : null}
-          </section>
-        </aside>
-
-        <section className="results-panel" id="results" aria-labelledby="results-title">
-          <div className="results-head">
-            <div>
-              <h2 id="results-title">{t.resultsTitle}</h2>
-              <p>{t.resultsIntro}</p>
-            </div>
-            {assessments.length ? (
-              <div className="result-actions">
-                <button type="button" className="button secondary" onClick={exportMarkdown}>{t.exportMarkdown}</button>
-                <button type="button" className="button secondary" onClick={exportCsv}>{t.exportCsv}</button>
-                <button type="button" className="button secondary" onClick={() => void exportPdf()}>{t.exportPdf}</button>
-                <button type="button" className="button secondary" onClick={() => void copyJson()}>{t.copyJson}</button>
-              </div>
-            ) : null}
-          </div>
-
-          {!assessments.length ? (
-            <div className="empty-state">
-              <div className="empty-hero">
-                <div className="empty-orbit" aria-hidden="true">
-                  <Cube3d />
-                </div>
-                <div>
-                  <p className="empty-kicker">{t.noResultsKicker}</p>
-                  <h3>{t.noResultsTitle}</h3>
-                  <p>
-                    {t.noResultsBefore} <code dir="ltr">npm run dev:mock</code>{t.noResultsAfter}
-                  </p>
-                  <div className="empty-actions">
-                    <button type="button" className="button primary" onClick={loadMockDemo}>{t.loadMock}</button>
-                    <button type="button" className="button secondary" onClick={() => selectSection("providers")}>{t.navProviders}</button>
+                <section className="panel quick" aria-labelledby="quick-title">
+                  <h2 id="quick-title" className="panel-title">
+                    {t.quickActions}
+                  </h2>
+                  <div className="quick-list">
+                    <button type="button" className="quick-item" onClick={() => selectSection("run")}>
+                      <span className="quick-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                          <circle cx="12" cy="12" r="9" />
+                          <path d="M10 8.5v7l6-3.5-6-3.5Z" fill="currentColor" stroke="none" />
+                        </svg>
+                      </span>
+                      <span className="quick-body">
+                        <strong>{t.navRun}</strong>
+                        <small className="mono">
+                          {formatNumber(locale, plannedRequests)} · {t.kpiExecutions}
+                        </small>
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      className="quick-item"
+                      onClick={() => {
+                        addProvider();
+                        selectSection("providers");
+                      }}
+                      disabled={isRunning}
+                    >
+                      <span className="quick-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                          <path d="M12 5v14M5 12h14" strokeLinecap="round" />
+                        </svg>
+                      </span>
+                      <span className="quick-body">
+                        <strong>{t.add}</strong>
+                        <small className="mono">
+                          {t.configuredProviders}: {formatNumber(locale, providers.length)}
+                        </small>
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      className="quick-item"
+                      onClick={() => {
+                        selectSection("updates");
+                        void checkUpdates();
+                      }}
+                      disabled={isCheckingUpdates}
+                    >
+                      <span className="quick-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                          <path d="M20 12a8 8 0 1 1-2.34-5.66M20 3v5h-5" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                      </span>
+                      <span className="quick-body">
+                        <strong>{t.checkUpdates}</strong>
+                        <small className="mono" dir="ltr">
+                          v{APP_VERSION}
+                        </small>
+                      </span>
+                    </button>
+                    <button type="button" className="quick-item" onClick={loadMockDemo} disabled={isRunning}>
+                      <span className="quick-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                          <path d="M4 7h16M4 12h16M4 17h10" strokeLinecap="round" />
+                        </svg>
+                      </span>
+                      <span className="quick-body">
+                        <strong>{t.loadMock}</strong>
+                        <small className="mono" dir="ltr">
+                          127.0.0.1:8787
+                        </small>
+                      </span>
+                    </button>
                   </div>
-                </div>
-              </div>
-              <div className="workflow-steps">
-                <div>
-                  <span>01</span>
-                  <h4>{t.navProviders}</h4>
-                  <p>{t.stepConfigureBody}</p>
-                </div>
-                <div>
-                  <span>02</span>
-                  <h4>{t.navRun}</h4>
-                  <p>{t.stepRunBody}</p>
-                </div>
-                <div>
-                  <span>03</span>
-                  <h4>{t.navResults}</h4>
-                  <p>{t.stepReviewBody}</p>
-                </div>
-              </div>
-            </div>
-          ) : selected ? (
-            <>
-              <div className="provider-tabs" role="group" aria-label={t.resultsTitle}>
-                {assessments.map((assessment, index) => (
-                  <button
-                    key={assessment.providerId}
-                    type="button"
-                    className={index === selectedIndex ? "tab active" : "tab"}
-                    aria-pressed={index === selectedIndex}
-                    onClick={() => setSelectedIndex(index)}
-                  >
-                    {assessment.providerLabel}
-                  </button>
-                ))}
+                </section>
               </div>
 
-              <article className="verdict-card tilt3d" aria-labelledby="verdict-title" onMouseMove={handleTilt} onMouseLeave={resetTilt}>
-                <div>
-                  <p className="eyebrow">{t.claimedModel}</p>
-                  <h3 id="verdict-title" className="claimed-model">{selected.claimedModel}</h3>
-                  <p className="verdict-line">
-                    <span className={`verdict-pill ${selected.status}`}>{statusText(selected.status)}</span>
-                    <span>{t.claimedFamily}: {familyLabel(selected.claimedFamily)}</span>
-                  </p>
-                  <div className="compare-box">
-                    <div className="model-box"><small>{t.claimedModel}</small><span className="mono" dir="ltr">{selected.claimedModel}</span></div>
-                    <span className="compare-arrow" aria-hidden="true">←</span>
-                    <div className="model-box"><small>{t.mostLikely}</small><span>{selected.families[0] ? familyLabel(selected.families[0].family) : "—"}</span></div>
+              <section className="stat-row" aria-label={t.kpiExecutions}>
+                <StatCard
+                  label={t.kpiProviders}
+                  value={assessments.length ? formatNumber(locale, assessments.length) : "-"}
+                  series={[]}
+                  tone="violet"
+                  note={
+                    assessments.length
+                      ? fill(t.statConfigured, { n: formatNumber(locale, providers.length) })
+                      : t.noRunData
+                  }
+                />
+                <StatCard
+                  label={t.kpiExecutions}
+                  value={allExecutions.length ? formatNumber(locale, allExecutions.length) : "-"}
+                  series={[]}
+                  tone="blue"
+                  note={
+                    allExecutions.length
+                      ? fill(t.statPerProvider, {
+                          n: formatNumber(
+                            locale,
+                            Math.round(allExecutions.length / Math.max(1, assessments.length)),
+                          ),
+                        })
+                      : t.noRunData
+                  }
+                />
+                <StatCard
+                  label={t.kpiSuccessful}
+                  value={allExecutions.length ? formatNumber(locale, successfulExecutions.length) : "-"}
+                  series={[]}
+                  tone="green"
+                  note={
+                    allExecutions.length
+                      ? fill(t.statSuccessRate, {
+                          p: formatPercent(locale, (successfulExecutions.length / allExecutions.length) * 100),
+                        })
+                      : t.noRunData
+                  }
+                />
+                <StatCard
+                  label={t.kpiAvgLatency}
+                  value={averageLatencyMs === null ? "-" : `${formatNumber(locale, averageLatencyMs)}ms`}
+                  series={latencyValues}
+                  tone="violet"
+                  note={t.noRunData}
+                />
+              </section>
+
+              <div className="dash-grid">
+                <section className="panel" aria-labelledby="activity-title">
+                  <div className="panel-head">
+                    <h2 id="activity-title" className="panel-title">
+                      {t.recentRuns}
+                    </h2>
+                    {runHistory.length ? (
+                      <button type="button" className="link-btn" onClick={() => selectSection("results")}>
+                        {t.navResults}
+                      </button>
+                    ) : null}
                   </div>
-                </div>
-                <div className="confidence">
-                  <EvidenceGauge value={selected.scores.evidenceQuality} label={formatPercent(locale, selected.scores.evidenceQuality)} caption={t.evidenceQuality} />
-                </div>
-              </article>
+                  {runHistory.length ? (
+                    <ol className="activity">
+                      {[...runHistory]
+                        .slice(-5)
+                        .reverse()
+                        .map((snapshot) => (
+                          <li key={snapshot.verificationId} className="activity-row">
+                            <span className="provider-avatar" aria-hidden="true">
+                              {(snapshot.claimedModel?.trim().charAt(0) || snapshot.providerLabel.trim().charAt(0) || "M").toUpperCase()}
+                            </span>
+                            <span className="activity-body">
+                              <strong>{snapshot.providerLabel}</strong>
+                              <small className="mono" dir="ltr">
+                                {snapshot.claimedModel || "-"}
+                              </small>
+                            </span>
+                            <span className="activity-meta">
+                              <span className="mono">{formatPercent(locale, snapshot.evidenceQuality)}</span>
+                              <small>
+                                {new Intl.DateTimeFormat(locale === "fa" ? "fa-IR-u-nu-latn" : "en-US", {
+                                  dateStyle: "short",
+                                }).format(new Date(snapshot.timestamp))}
+                              </small>
+                            </span>
+                          </li>
+                        ))}
+                    </ol>
+                  ) : (
+                    <div className="panel-empty">
+                      <p>{t.noRecentRuns}</p>
+                      <button type="button" className="btn btn-ghost" onClick={() => selectSection("run")}>
+                        {t.navRun}
+                      </button>
+                    </div>
+                  )}
+                </section>
 
-              <section className="analysis-grid" aria-label={t.resultsTitle}>
-                <div className="analysis-card">
-                  <h3>{t.mostLikely}</h3>
-                  <div className="family-bars">
-                    {selected.families.slice(0, 5).map((family, index) => (
-                      <div className="family-row" key={family.family}>
-                        <div className="family-label-row">
-                          <span>{familyLabel(family.family)}</span>
-                          <strong>{formatPercent(locale, family.probability)}</strong>
-                        </div>
-                        <div className="bar-track" aria-hidden="true">
-                          <div className={index === 0 ? "bar-fill top" : "bar-fill"} style={{ width: `${Math.max(2, family.probability)}%` }} />
-                        </div>
-                      </div>
-                    ))}
+                <section className="panel" aria-labelledby="verdict-title">
+                  <div className="panel-head">
+                    <h2 id="verdict-title" className="panel-title">
+                      {t.resultsTitle}
+                    </h2>
+                    {selected ? <span className={`verdict-pill ${selected.status}`}>{statusText(selected.status)}</span> : null}
                   </div>
-                </div>
+                  {selected ? (
+                    <>
+                      <EvidenceGauge
+                        value={selected.scores.evidenceQuality}
+                        label={formatPercent(locale, selected.scores.evidenceQuality)}
+                        caption={t.evidenceQuality}
+                      />
+                      <p className="dash-model">
+                        <span className="mono" dir="ltr">
+                          {selected.claimedModel}
+                        </span>
+                        <span className="muted">
+                          {t.claimedFamily}: {familyLabel(selected.claimedFamily)}
+                        </span>
+                      </p>
+                      <FamilyBars families={selected.families} locale={locale} limit={3} />
+                      <button type="button" className="link-btn self-start" onClick={() => selectSection("results")}>
+                        {t.navResults}
+                      </button>
+                    </>
+                  ) : (
+                    <div className="panel-empty">
+                      <p>{t.dashNoRun}</p>
+                      <button type="button" className="btn btn-primary" onClick={() => selectSection("run")}>
+                        {t.dashQuickRun}
+                      </button>
+                    </div>
+                  )}
+                </section>
 
-                <div className="analysis-card">
-                  <h3>{t.evidence}</h3>
-                  <ul className="evidence-list">
-                    {selected.families.flatMap((family) =>
-                      family.evidence.slice(0, 3).map((item) => (
-                        <li key={`${family.family}-${item}`}>
-                          <strong>{familyLabel(family.family)}:</strong> {localizeEvidence(item, locale)}
+                <section className="panel" aria-labelledby="providers-mini-title">
+                  <h2 id="providers-mini-title" className="panel-title">
+                    {t.navProviders}
+                  </h2>
+                  <ul className="provider-mini">
+                    {providers.map((provider) => {
+                      const conn = connections[provider.id] ?? { state: "idle" as ConnectionState, message: "" };
+                      return (
+                        <li key={provider.id}>
+                          <button type="button" className="provider-mini-row" onClick={() => selectSection("providers")}>
+                            <span className="provider-avatar" aria-hidden="true">
+                              {(provider.model.trim().charAt(0) || provider.label.trim().charAt(0) || "M").toUpperCase()}
+                            </span>
+                            <span className="provider-mini-body">
+                              <strong>{provider.label}</strong>
+                              <small className="mono" dir="ltr">
+                                {provider.baseUrl || "-"}
+                              </small>
+                            </span>
+                            <span className={`conn-chip ${conn.state}`}>
+                              {conn.state === "ok" ? t.filterConnected : conn.state === "error" ? t.filterError : t.filterUntested}
+                            </span>
+                          </button>
                         </li>
-                      )),
-                    ).slice(0, 10)}
+                      );
+                    })}
                   </ul>
-                  {!selected.families.some((family) => family.evidence.length) ? (
-                    <p className="hint">{t.noEvidence}</p>
+                </section>
+
+                <section className="panel" aria-labelledby="system-title">
+                  <h2 id="system-title" className="panel-title">
+                    {t.systemStatus}
+                  </h2>
+                  <dl className="kv">
+                    <div>
+                      <dt>{t.configuredProviders}</dt>
+                      <dd className="mono">{formatNumber(locale, providers.length)}</dd>
+                    </div>
+                    <div>
+                      <dt>{t.filterConnected}</dt>
+                      <dd className="mono" dir="ltr">
+                        {formatNumber(locale, connectedCount)} / {formatNumber(locale, providers.length)}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>{t.sysScoring}</dt>
+                      <dd>{t.calibrationState}</dd>
+                    </div>
+                    <div>
+                      <dt>{t.datasetVersion}</dt>
+                      <dd className="mono" dir="ltr">
+                        {REFERENCE_DATASET_VERSION}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>{t.sysStorage}</dt>
+                      <dd className="mono">{formatNumber(locale, runHistory.length)}</dd>
+                    </div>
+                  </dl>
+                </section>
+
+                <section className="panel" aria-labelledby="dash-log-title">
+                  <div className="panel-head">
+                    <h2 id="dash-log-title" className="panel-title">
+                      {t.dashLiveLog}
+                    </h2>
+                    {isRunning ? <span className="live-tag">LIVE</span> : null}
+                  </div>
+                  {renderTerminal(6)}
+                </section>
+
+                <section className="panel" aria-labelledby="dash-security-title">
+                  <h2 id="dash-security-title" className="panel-title">
+                    {t.securityTitle}
+                  </h2>
+                  <p className="body-text">{t.securityBody}</p>
+                  <p className="chip-static mono">{t.localPill}</p>
+                </section>
+              </div>
+            </div>
+          ) : null}
+
+          {activeSection === "providers" ? (
+            <div className="stack" id="providers">
+              <section className="page-section" aria-labelledby="providers-title">
+                <div className="section-head">
+                  <div>
+                    <h1 id="providers-title">{t.providersTitle}</h1>
+                    <p>{t.providersIntro}</p>
+                  </div>
+                  <div className="section-actions">
+                    <button type="button" className="btn btn-ghost" onClick={loadMockDemo} disabled={isRunning}>
+                      {t.loadMock}
+                    </button>
+                    <button type="button" className="btn btn-primary" onClick={addProvider} disabled={isRunning}>
+                      {t.add}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="chip-row" role="group" aria-label={t.filterAll}>
+                  <button
+                    type="button"
+                    className={providerFilter === "all" ? "chip active" : "chip"}
+                    aria-pressed={providerFilter === "all"}
+                    onClick={() => setProviderFilter("all")}
+                  >
+                    {t.filterAll}
+                  </button>
+                  <button
+                    type="button"
+                    className={providerFilter === "ok" ? "chip active" : "chip"}
+                    aria-pressed={providerFilter === "ok"}
+                    onClick={() => setProviderFilter("ok")}
+                  >
+                    {t.filterConnected}
+                  </button>
+                  <button
+                    type="button"
+                    className={providerFilter === "idle" ? "chip active" : "chip"}
+                    aria-pressed={providerFilter === "idle"}
+                    onClick={() => setProviderFilter("idle")}
+                  >
+                    {t.filterUntested}
+                  </button>
+                  <button
+                    type="button"
+                    className={providerFilter === "error" ? "chip active" : "chip"}
+                    aria-pressed={providerFilter === "error"}
+                    onClick={() => setProviderFilter("error")}
+                  >
+                    {t.filterError}
+                  </button>
+                  <span className="chip-count mono">
+                    {formatNumber(locale, visibleProviders.length)} / {formatNumber(locale, providers.length)}
+                  </span>
+                  {providerQuery.trim() ? (
+                    <button type="button" className="link-btn" onClick={() => setProviderQuery("")}>
+                      {t.clearFilters}
+                    </button>
+                  ) : null}
+                  <label className="check-row inline chip-toggle">
+                    <input type="checkbox" checked={showKeys} onChange={(event) => setShowKeys(event.target.checked)} />
+                    {t.showKeys}
+                  </label>
+                </div>
+
+                {visibleProviders.length ? (
+                  <div className="provider-grid">
+                    {visibleProviders.map(({ provider, index }) => {
+                      const connection = connections[provider.id] ?? { state: "idle" as ConnectionState, message: "" };
+                      return (
+                        <section
+                          className={`provider-card ${connection.state}`}
+                          key={provider.id}
+                          aria-labelledby={`${provider.id}-title`}
+                        >
+                          <div className="provider-card-head">
+                            <div className="provider-title-wrap">
+                              <span className="provider-avatar" aria-hidden="true">
+                                {(provider.model.trim().charAt(0) || provider.label.trim().charAt(0) || "M").toUpperCase()}
+                              </span>
+                              <span className="provider-title-text">
+                                <h2 id={`${provider.id}-title`}>{index === 0 ? t.primaryTarget : t.comparisonFallback}</h2>
+                                <span className="provider-order">
+                                  {t.order} {formatNumber(locale, index + 1)}
+                                </span>
+                              </span>
+                            </div>
+                            <div className="icon-actions">
+                              <button
+                                type="button"
+                                className="icon-button"
+                                onClick={() => moveProvider(provider.id, -1)}
+                                disabled={index === 0 || isRunning}
+                                aria-label={fill(t.moveUp, { label: provider.label })}
+                                title={t.up}
+                              >
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                                  <path d="M12 19V5M6 11l6-6 6 6" strokeLinecap="round" strokeLinejoin="round" />
+                                </svg>
+                              </button>
+                              <button
+                                type="button"
+                                className="icon-button"
+                                onClick={() => moveProvider(provider.id, 1)}
+                                disabled={index === providers.length - 1 || isRunning}
+                                aria-label={fill(t.moveDown, { label: provider.label })}
+                                title={t.down}
+                              >
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                                  <path d="M12 5v14M6 13l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+                                </svg>
+                              </button>
+                              <button
+                                type="button"
+                                className="icon-button danger"
+                                onClick={() => removeProvider(provider.id)}
+                                disabled={providers.length === 1 || isRunning}
+                                aria-label={fill(t.removeProvider, { label: provider.label })}
+                                title={t.remove}
+                              >
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                                  <path d="M6 6l12 12M18 6L6 18" strokeLinecap="round" />
+                                </svg>
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="field">
+                            <label htmlFor={`${provider.id}-label`}>{t.label}</label>
+                            <input
+                              id={`${provider.id}-label`}
+                              value={provider.label}
+                              onChange={(event) => updateProvider(provider.id, { label: event.target.value })}
+                              autoComplete="off"
+                            />
+                          </div>
+                          <div className="field">
+                            <label htmlFor={`${provider.id}-url`}>{t.baseUrl}</label>
+                            <input
+                              id={`${provider.id}-url`}
+                              dir="ltr"
+                              value={provider.baseUrl}
+                              onChange={(event) => updateProvider(provider.id, { baseUrl: event.target.value })}
+                              placeholder="https://provider.example/v1"
+                              inputMode="url"
+                              autoComplete="off"
+                              spellCheck={false}
+                            />
+                          </div>
+                          <div className="field-row">
+                            <div className="field">
+                              <label htmlFor={`${provider.id}-model`}>{t.claimedModel}</label>
+                              <input
+                                id={`${provider.id}-model`}
+                                dir="ltr"
+                                value={provider.model}
+                                onChange={(event) => updateProvider(provider.id, { model: event.target.value })}
+                                placeholder="gpt-5, qwen3-max, deepseek-chat..."
+                                autoComplete="off"
+                                spellCheck={false}
+                              />
+                            </div>
+                            <div className="field">
+                              <label htmlFor={`${provider.id}-protocol`}>{t.protocol}</label>
+                              <select
+                                id={`${provider.id}-protocol`}
+                                dir="ltr"
+                                value={provider.protocol ?? "openai-compatible"}
+                                onChange={(event) =>
+                                  updateProvider(provider.id, {
+                                    protocol: event.target.value as ProviderDraft["protocol"],
+                                  })
+                                }
+                              >
+                                <option value="openai-compatible">{t.protocolOpenAi}</option>
+                                <option value="anthropic">{t.protocolAnthropic}</option>
+                                <option value="gemini">{t.protocolGemini}</option>
+                              </select>
+                            </div>
+                          </div>
+                          <div className="field">
+                            <label htmlFor={`${provider.id}-key`}>{t.apiKey}</label>
+                            <input
+                              id={`${provider.id}-key`}
+                              dir="ltr"
+                              type={showKeys ? "text" : "password"}
+                              value={provider.apiKey}
+                              onChange={(event) => updateProvider(provider.id, { apiKey: event.target.value })}
+                              placeholder={t.apiKeyPlaceholder}
+                              autoComplete="off"
+                            />
+                          </div>
+
+                          <label className="check-row">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(provider.blind)}
+                              onChange={(event) => updateProvider(provider.id, { blind: event.target.checked })}
+                            />
+                            <span>
+                              <strong>{t.blindMode}</strong>
+                              <small>{t.blindHint}</small>
+                            </span>
+                          </label>
+
+                          <div className="provider-footer">
+                            <button
+                              type="button"
+                              className="btn btn-ghost"
+                              onClick={() => void testConnection(provider)}
+                              disabled={connection.state === "testing" || isRunning}
+                            >
+                              {connection.state === "testing" ? t.testingConnection : t.testConnection}
+                            </button>
+                            <span className={`conn-status ${connection.state}`} role="status">
+                              {connection.message || t.notTested}
+                            </span>
+                          </div>
+                        </section>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="panel-empty bordered">
+                    <p>{t.noProviderMatch}</p>
+                    <button
+                      type="button"
+                      className="btn btn-ghost"
+                      onClick={() => {
+                        setProviderFilter("all");
+                        setProviderQuery("");
+                      }}
+                    >
+                      {t.clearFilters}
+                    </button>
+                  </div>
+                )}
+
+                <div className="run-cta">
+                  <div className="run-cta-copy">
+                    <strong>{t.runTitle}</strong>
+                    <small>{fill(t.plannedRequests, { n: formatNumber(locale, plannedRequests) })}</small>
+                  </div>
+                  <button type="button" className="btn btn-primary" onClick={() => selectSection("run")}>
+                    {t.navRun}
+                  </button>
+                </div>
+              </section>
+            </div>
+          ) : null}
+
+          {activeSection === "run" ? (
+            <div className="stack narrow" id="run">
+              <section className="run-card" aria-labelledby="run-title">
+                <div className="section-head">
+                  <div>
+                    <h1 id="run-title">{t.runTitle}</h1>
+                    <p>{t.leadRun}</p>
+                  </div>
+                  <span className="badge-mono mono" dir="ltr">
+                    {formatNumber(locale, providers.length)} × {formatNumber(locale, getProbeSuite(mode).length)} ×{" "}
+                    {formatNumber(locale, rounds)}
+                  </span>
+                </div>
+
+                <p className="body-text muted">
+                  {fill(t.plannedRequests, { n: formatNumber(locale, plannedRequests) })} · {t.progressReady}
+                </p>
+
+                <fieldset className="seg">
+                  <legend className="field-label">{t.probeSuite}</legend>
+                  <label className={mode === "quick" ? "seg-opt active" : "seg-opt"}>
+                    <input type="radio" name="probe-mode" checked={mode === "quick"} onChange={() => setMode("quick")} />
+                    <span>{t.quick}</span>
+                  </label>
+                  <label className={mode === "full" ? "seg-opt active" : "seg-opt"}>
+                    <input type="radio" name="probe-mode" checked={mode === "full"} onChange={() => setMode("full")} />
+                    <span>{t.full}</span>
+                  </label>
+                </fieldset>
+
+                <div className="probe-chips" dir="ltr" aria-label={t.probeSuite}>
+                  {getProbeSuite(mode).map((probe) => (
+                    <span className="probe-chip" key={probe.id}>
+                      {probe.id}
+                    </span>
+                  ))}
+                </div>
+
+                <div className="field">
+                  <label htmlFor="timeout">
+                    {t.timeout} · <span className="mono">{formatNumber(locale, timeoutMs / 1000)}s</span>
+                  </label>
+                  <input
+                    id="timeout"
+                    className="range"
+                    type="range"
+                    min={15}
+                    max={60}
+                    step={15}
+                    value={timeoutMs / 1000}
+                    onChange={(event) => setTimeoutMs(Number(event.target.value) * 1000)}
+                  />
+                </div>
+
+                <div className="field-row">
+                  <div className="field">
+                    <label htmlFor="rounds">{t.rounds}</label>
+                    <select id="rounds" value={rounds} onChange={(event) => setRounds(Number(event.target.value))}>
+                      <option value={1}>{t.oneRound}</option>
+                      <option value={2}>{t.twoRounds}</option>
+                    </select>
+                  </div>
+                  <div className="field">
+                    <label htmlFor="max-requests">{t.maxRequests}</label>
+                    <input
+                      id="max-requests"
+                      dir="ltr"
+                      type="number"
+                      min={1}
+                      max={1000}
+                      value={maxRequests}
+                      onChange={(event) => setMaxRequests(Math.max(1, Number(event.target.value) || 1))}
+                    />
+                  </div>
+                </div>
+
+                <div className="field">
+                  <label htmlFor="token-budget">{t.tokenBudget}</label>
+                  <input
+                    id="token-budget"
+                    dir="ltr"
+                    type="number"
+                    min={0}
+                    step={1000}
+                    value={tokenBudget}
+                    onChange={(event) => setTokenBudget(Math.max(0, Number(event.target.value) || 0))}
+                  />
+                </div>
+
+                {isRunning ? (
+                  <button
+                    type="button"
+                    className="btn btn-danger btn-block"
+                    onClick={() => {
+                      cancelRef.current = true;
+                      setProgress(t.stopping);
+                    }}
+                  >
+                    {t.stop}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-block"
+                    onClick={() => void runFingerprint()}
+                    disabled={providers.length === 0}
+                  >
+                    {t.runFingerprint}
+                  </button>
+                )}
+                <p className="progress-text" role="status" aria-live="polite">
+                  {progress || t.progressReady}
+                </p>
+
+                {renderTerminal(9)}
+
+                <div className="divider" />
+
+                <div className="fallback-block">
+                  <h2>{t.fallbackButton}</h2>
+                  <p className="body-text">{providers.length < 2 ? t.fallbackHint : t.fallbackLogLabel}</p>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-block"
+                    onClick={() => void runFallbackCheck()}
+                    disabled={providers.length < 2 || isRunning || isFallbackRunning}
+                  >
+                    {isFallbackRunning ? t.fallbackChecking : t.fallbackButton}
+                  </button>
+                  {fallbackLog.length ? (
+                    <ol className="fallback-log" aria-label={t.fallbackLogLabel}>
+                      {fallbackLog.map((line, index) => (
+                        <li key={`${line}-${index}`}>{line}</li>
+                      ))}
+                    </ol>
                   ) : null}
                 </div>
               </section>
-
-              <section className="compare-card" aria-labelledby="scores-title">
-                <h3 id="scores-title">{t.scoreBreakdown}</h3>
-                <div className="score-grid">
-                  {[
-                    [t.familyMatch, selected.scores.familyMatch],
-                    [t.exactModelMatch, selected.scores.exactModelMatch],
-                    [t.providerMatch, selected.scores.providerMatch],
-                    [t.versionMatch, selected.scores.versionMatch],
-                    [t.behavioralSimilarity, selected.scores.behavioralSimilarity],
-                    [t.capabilitySimilarity, selected.scores.capabilitySimilarity],
-                    [t.metadataConsistency, selected.scores.metadataConsistency],
-                    [t.infrastructureSimilarity, selected.scores.infrastructureSimilarity],
-                    [t.evidenceQuality, selected.scores.evidenceQuality],
-                    [t.classifierConfidence, selected.classifierConfidence],
-                    [t.calibratedProbability, selected.calibratedProbability],
-                  ].map(([label, value]) => (
-                    <div className="score-row" key={String(label)} style={{ "--score-w": value === null ? "3%" : `${Number(value)}%`, "--score-o": value === null ? 0.25 : 1 } as CSSProperties}>
-                      <span>{label}</span>
-                      <strong>{value === null ? t.insufficientEvidence : formatPercent(locale, Number(value))}</strong>
-                    </div>
-                  ))}
-                </div>
-              </section>
-
-              <section className="compare-card" aria-labelledby="anti-spoof-title">
-                <h3 id="anti-spoof-title">{t.antiSpoofingTitle}</h3>
-                {selected.antiSpoofing.length ? (
-                  <ul className="evidence-list">
-                    {selected.antiSpoofing.map((finding) => (
-                      <li key={finding.id}>
-                        <strong>{finding.classification}:</strong> {finding.detail}
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="hint">{t.noAntiSpoofing}</p>
-                )}
-              </section>
-
-              <section className="compare-card" aria-labelledby="drift-title">
-                <h3 id="drift-title">{t.driftTitle}</h3>
-                {selectedHistory.length >= 2 ? (
-                  driftAlerts.length ? (
-                    <ul className="evidence-list">
-                      {driftAlerts.map((alert) => (
-                        <li key={`${alert.kind}-${alert.detail}`}>
-                          <strong>{alert.kind}:</strong> {alert.detail}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="hint">{t.noAntiSpoofing}</p>
-                  )
-                ) : (
-                  <p className="hint">{t.driftNoData}</p>
-                )}
-              </section>
-
-              {assessments.length > 1 ? (
-                <section className="compare-card" aria-labelledby="compare-title">
-                  <h3 id="compare-title">{t.compareTitle}</h3>
-                  <div className="table-wrap">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>{t.family}</th>
-                          {assessments.map((assessment) => <th key={assessment.providerId}>{assessment.providerLabel}</th>)}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {comparisonFamilies.map((familyId) => (
-                          <tr key={familyId}>
-                            <th scope="row">{familyLabel(familyId)}</th>
-                            {assessments.map((assessment) => {
-                              const match = assessment.families.find((item) => item.family === familyId);
-                              return <td key={assessment.providerId}>{match ? formatPercent(locale, match.probability) : "—"}</td>;
-                            })}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </section>
-              ) : null}
-
-              <section className="executions-card" aria-labelledby="executions-title">
-                <h3 id="executions-title">{t.probeExecutions}</h3>
-                <div className="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>{t.probe}</th>
-                        <th>{t.status}</th>
-                        <th>{t.latency}</th>
-                        <th>{t.rawModel}</th>
-                        <th>{t.finishReason}</th>
-                        <th>{t.answer}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {selected.executions.map((execution) => (
-                        <tr key={execution.probeId}>
-                          <td className="mono" dir="ltr">{execution.probeId}</td>
-                          <td>
-                            <span className={execution.ok ? "status ok" : "status error"}>
-                              {execution.ok ? t.ok : execution.error?.kind ?? t.status}
-                            </span>
-                          </td>
-                          <td className="mono">{formatNumber(locale, execution.latencyMs)}ms</td>
-                          <td className="mono" dir="ltr">{execution.rawModel ?? "—"}</td>
-                          <td className="mono" dir="ltr">{execution.finishReason ?? "—"}</td>
-                          <td>
-                            {execution.ok ? (
-                              <details>
-                                <summary>{t.viewAnswer}</summary>
-                                {execution.responseId ? (
-                                  <p className="mono response-id" dir="ltr">
-                                    {t.responseId}: {execution.responseId}
-                                  </p>
-                                ) : null}
-                                {!execution.content.trim() && execution.reasoningContent ? (
-                                  <p className="hint">{t.reasoningOnly}</p>
-                                ) : null}
-                                <pre dir="auto">{execution.content || execution.reasoningContent || t.emptyResponse}</pre>
-                              </details>
-                            ) : (
-                              <span>{execution.error?.message ?? t.requestFailed}</span>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </section>
-            </>
+            </div>
           ) : null}
-        </section>
 
-        <aside className="inspector-panel" aria-labelledby="inspector-title">
-          <h2 id="inspector-title">{t.inspectorTitle}</h2>
+          {activeSection === "results" ? (
+            <div className="stack" id="results">
+              <div className="section-head">
+                <div>
+                  <h1>{t.resultsTitle}</h1>
+                  <p>{t.resultsIntro}</p>
+                </div>
+                {assessments.length ? (
+                  <div className="section-actions">
+                    <button type="button" className="btn btn-ghost" onClick={exportMarkdown}>
+                      {t.exportMarkdown}
+                    </button>
+                    <button type="button" className="btn btn-ghost" onClick={exportCsv}>
+                      {t.exportCsv}
+                    </button>
+                    <button type="button" className="btn btn-ghost" onClick={() => void exportPdf()}>
+                      {t.exportPdf}
+                    </button>
+                    <button type="button" className="btn btn-ghost" onClick={() => void copyJson()}>
+                      {t.copyJson}
+                    </button>
+                  </div>
+                ) : null}
+              </div>
 
-          <section className="inspector-card" aria-labelledby="session-status-title">
-            <h3 id="session-status-title">{t.sessionStatus}</h3>
-            <div className="status-row">
-              <span>{t.configuredProviders}</span>
-              <strong>{formatNumber(locale, providers.length)}</strong>
+              {!assessments.length ? (
+                <div className="empty-state">
+                  <div className="empty-hero">
+                    <div className="empty-orbit" aria-hidden="true">
+                      <Cube3d />
+                    </div>
+                    <div className="empty-copy">
+                      <p className="kicker">{t.noResultsKicker}</p>
+                      <h2>{t.noResultsTitle}</h2>
+                      <p className="body-text">
+                        {t.noResultsBefore} <code dir="ltr">npm run dev:mock</code>
+                        {t.noResultsAfter}
+                      </p>
+                      <div className="hero-actions">
+                        <button type="button" className="btn btn-primary" onClick={loadMockDemo}>
+                          {t.loadMock}
+                        </button>
+                        <button type="button" className="btn btn-ghost" onClick={() => selectSection("providers")}>
+                          {t.navProviders}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                  <ol className="steps">
+                    <li>
+                      <span className="step-index mono">01</span>
+                      <div>
+                        <h3>{t.navProviders}</h3>
+                        <p>{t.stepConfigureBody}</p>
+                      </div>
+                      <button type="button" className="link-btn" onClick={() => selectSection("providers")}>
+                        {t.navProviders}
+                      </button>
+                    </li>
+                    <li>
+                      <span className="step-index mono">02</span>
+                      <div>
+                        <h3>{t.navRun}</h3>
+                        <p>{t.stepRunBody}</p>
+                      </div>
+                      <button type="button" className="link-btn" onClick={() => selectSection("run")}>
+                        {t.navRun}
+                      </button>
+                    </li>
+                    <li>
+                      <span className="step-index mono">03</span>
+                      <div>
+                        <h3>{t.navResults}</h3>
+                        <p>{t.stepReviewBody}</p>
+                      </div>
+                      <button type="button" className="link-btn" onClick={() => selectSection("run")}>
+                        {t.runFingerprint}
+                      </button>
+                    </li>
+                  </ol>
+                </div>
+              ) : selected ? (
+                <>
+                  <section className="stat-row five" aria-label={t.resultsTitle}>
+                    <StatCard
+                      label={t.kpiProviders}
+                      value={formatNumber(locale, assessments.length)}
+                      series={[]}
+                      tone="violet"
+                      note={fill(t.statConfigured, { n: formatNumber(locale, providers.length) })}
+                    />
+                    <StatCard
+                      label={t.kpiExecutions}
+                      value={formatNumber(locale, allExecutions.length)}
+                      series={[]}
+                      tone="blue"
+                      note={fill(t.statPerProvider, {
+                        n: formatNumber(locale, Math.round(allExecutions.length / Math.max(1, assessments.length))),
+                      })}
+                    />
+                    <StatCard
+                      label={t.kpiSuccessful}
+                      value={formatNumber(locale, successfulExecutions.length)}
+                      series={[]}
+                      tone="green"
+                      note={fill(t.statSuccessRate, {
+                        p: formatPercent(locale, (successfulExecutions.length / Math.max(1, allExecutions.length)) * 100),
+                      })}
+                    />
+                    <StatCard
+                      label={t.kpiAvgLatency}
+                      value={averageLatencyMs === null ? "-" : `${formatNumber(locale, averageLatencyMs)}ms`}
+                      series={latencyValues}
+                      tone="violet"
+                      note={t.noRunData}
+                    />
+                    <StatCard
+                      label={t.kpiTokens}
+                      value={reportedTokens ? formatNumber(locale, reportedTokens) : "-"}
+                      series={[]}
+                      tone="blue"
+                      note=""
+                    />
+                  </section>
+
+                  <div className="tabs" role="group" aria-label={t.resultsTitle}>
+                    {assessments.map((assessment, index) => (
+                      <button
+                        key={assessment.providerId}
+                        type="button"
+                        className={index === selectedIndex ? "tab active" : "tab"}
+                        aria-pressed={index === selectedIndex}
+                        onClick={() => setSelectedIndex(index)}
+                      >
+                        {assessment.providerLabel}
+                      </button>
+                    ))}
+                  </div>
+
+                  <article className="verdict tilt3d" aria-labelledby="verdict-card-title" onMouseMove={handleTilt} onMouseLeave={resetTilt}>
+                    <div className="verdict-copy">
+                      <p className="kicker">{t.claimedModel}</p>
+                      <h2 id="verdict-card-title" className="claimed-model mono" dir="ltr">
+                        {selected.claimedModel}
+                      </h2>
+                      <p className="verdict-line">
+                        <span className={`verdict-pill ${selected.status}`}>{statusText(selected.status)}</span>
+                        <span className="muted">
+                          {t.claimedFamily}: {familyLabel(selected.claimedFamily)}
+                        </span>
+                      </p>
+                      <div className="compare-box">
+                        <div className="compare-cell">
+                          <small>{t.claimedModel}</small>
+                          <span className="mono" dir="ltr">
+                            {selected.claimedModel}
+                          </span>
+                        </div>
+                        <span className="compare-arrow" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <path d="M19 12H5M11 6l-6 6 6 6" strokeLinecap="round" strokeLinejoin="round" />
+                          </svg>
+                        </span>
+                        <div className="compare-cell">
+                          <small>{t.mostLikely}</small>
+                          <span>{selected.families[0] ? familyLabel(selected.families[0].family) : "-"}</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="confidence">
+                      <EvidenceGauge
+                        value={selected.scores.evidenceQuality}
+                        label={formatPercent(locale, selected.scores.evidenceQuality)}
+                        caption={t.evidenceQuality}
+                      />
+                    </div>
+                  </article>
+
+                  <div className="analysis-grid">
+                    <section className="panel" aria-labelledby="families-title">
+                      <h2 id="families-title" className="panel-title">
+                        {t.mostLikely}
+                      </h2>
+                      <FamilyBars families={selected.families} locale={locale} limit={5} />
+                    </section>
+
+                    <section className="panel" aria-labelledby="evidence-title">
+                      <h2 id="evidence-title" className="panel-title">
+                        {t.evidence}
+                      </h2>
+                      <ul className="evidence-list">
+                        {selected.families
+                          .flatMap((family) =>
+                            family.evidence.slice(0, 3).map((item) => (
+                              <li key={`${family.family}-${item}`}>
+                                <strong>{familyLabel(family.family)}:</strong> {localizeEvidence(item, locale)}
+                              </li>
+                            )),
+                          )
+                          .slice(0, 10)}
+                      </ul>
+                      {!selected.families.some((family) => family.evidence.length) ? (
+                        <p className="body-text muted">{t.noEvidence}</p>
+                      ) : null}
+                    </section>
+                  </div>
+
+                  <section className="panel" aria-labelledby="scores-title">
+                    <h2 id="scores-title" className="panel-title">
+                      {t.scoreBreakdown}
+                    </h2>
+                    <div className="score-grid">
+                      {[
+                        [t.familyMatch, selected.scores.familyMatch],
+                        [t.exactModelMatch, selected.scores.exactModelMatch],
+                        [t.providerMatch, selected.scores.providerMatch],
+                        [t.versionMatch, selected.scores.versionMatch],
+                        [t.behavioralSimilarity, selected.scores.behavioralSimilarity],
+                        [t.capabilitySimilarity, selected.scores.capabilitySimilarity],
+                        [t.metadataConsistency, selected.scores.metadataConsistency],
+                        [t.infrastructureSimilarity, selected.scores.infrastructureSimilarity],
+                        [t.evidenceQuality, selected.scores.evidenceQuality],
+                        [t.classifierConfidence, selected.classifierConfidence],
+                        [t.calibratedProbability, selected.calibratedProbability],
+                      ].map(([label, value]) => (
+                        <div
+                          className="score-row"
+                          key={String(label)}
+                          style={
+                            {
+                              "--score-w": value === null ? "3%" : `${Number(value)}%`,
+                              "--score-o": value === null ? 0.25 : 1,
+                            } as CSSProperties
+                          }
+                        >
+                          <span>{label}</span>
+                          <strong>{value === null ? t.insufficientEvidence : formatPercent(locale, Number(value))}</strong>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+
+                  <div className="analysis-grid">
+                    <section className="panel" aria-labelledby="anti-spoof-title">
+                      <h2 id="anti-spoof-title" className="panel-title">
+                        {t.antiSpoofingTitle}
+                      </h2>
+                      {selected.antiSpoofing.length ? (
+                        <ul className="evidence-list">
+                          {selected.antiSpoofing.map((finding) => (
+                            <li key={finding.id}>
+                              <strong>{finding.classification}:</strong> {finding.detail}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="body-text muted">{t.noAntiSpoofing}</p>
+                      )}
+                    </section>
+
+                    <section className="panel" aria-labelledby="drift-title">
+                      <h2 id="drift-title" className="panel-title">
+                        {t.driftTitle}
+                      </h2>
+                      {selectedHistory.length >= 2 ? (
+                        driftAlerts.length ? (
+                          <ul className="evidence-list">
+                            {driftAlerts.map((alert) => (
+                              <li key={`${alert.kind}-${alert.detail}`}>
+                                <strong>{alert.kind}:</strong> {alert.detail}
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p className="body-text muted">{t.noAntiSpoofing}</p>
+                        )
+                      ) : (
+                        <p className="body-text muted">{t.driftNoData}</p>
+                      )}
+                    </section>
+                  </div>
+
+                  {assessments.length > 1 ? (
+                    <section className="panel" aria-labelledby="compare-title">
+                      <h2 id="compare-title" className="panel-title">
+                        {t.compareTitle}
+                      </h2>
+                      <div className="table-wrap">
+                        <table>
+                          <thead>
+                            <tr>
+                              <th>{t.family}</th>
+                              {assessments.map((assessment) => (
+                                <th key={assessment.providerId}>{assessment.providerLabel}</th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {comparisonFamilies.map((familyId) => (
+                              <tr key={familyId}>
+                                <th scope="row">{familyLabel(familyId)}</th>
+                                {assessments.map((assessment) => {
+                                  const match = assessment.families.find((item) => item.family === familyId);
+                                  return (
+                                    <td key={assessment.providerId}>
+                                      {match ? formatPercent(locale, match.probability) : "-"}
+                                    </td>
+                                  );
+                                })}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </section>
+                  ) : null}
+
+                  <section className="panel" aria-labelledby="executions-title">
+                    <h2 id="executions-title" className="panel-title">
+                      {t.probeExecutions}
+                    </h2>
+                    <div className="table-wrap">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>{t.probe}</th>
+                            <th>{t.status}</th>
+                            <th>{t.latency}</th>
+                            <th>{t.rawModel}</th>
+                            <th>{t.finishReason}</th>
+                            <th>{t.answer}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {selected.executions.map((execution) => (
+                            <tr key={execution.probeId}>
+                              <td className="mono" dir="ltr">
+                                {execution.probeId}
+                              </td>
+                              <td>
+                                <span className={execution.ok ? "status ok" : "status error"}>
+                                  {execution.ok ? t.ok : (execution.error?.kind ?? t.status)}
+                                </span>
+                              </td>
+                              <td className="mono">{formatNumber(locale, execution.latencyMs)}ms</td>
+                              <td className="mono" dir="ltr">
+                                {execution.rawModel ?? "-"}
+                              </td>
+                              <td className="mono" dir="ltr">
+                                {execution.finishReason ?? "-"}
+                              </td>
+                              <td>
+                                {execution.ok ? (
+                                  <details>
+                                    <summary>{t.viewAnswer}</summary>
+                                    {execution.responseId ? (
+                                      <p className="mono response-id" dir="ltr">
+                                        {t.responseId}: {execution.responseId}
+                                      </p>
+                                    ) : null}
+                                    {!execution.content.trim() && execution.reasoningContent ? (
+                                      <p className="body-text muted">{t.reasoningOnly}</p>
+                                    ) : null}
+                                    <pre dir="auto">{execution.content || execution.reasoningContent || t.emptyResponse}</pre>
+                                  </details>
+                                ) : (
+                                  <span>{execution.error?.message ?? t.requestFailed}</span>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </section>
+                </>
+              ) : null}
             </div>
-            <div className="status-row">
-              <span>{t.currentVersion}</span>
-              <strong className="mono" dir="ltr">{APP_VERSION}</strong>
-            </div>
-            <div className="status-row">
-              <span>{t.datasetVersion}</span>
-              <strong className="mono" dir="ltr">{REFERENCE_DATASET_VERSION}</strong>
-            </div>
-            <div className="status-row">
-              <span>{t.calibrationState}</span>
-              <strong>{t.evidenceQuality}: {selected ? formatPercent(locale, selected.scores.evidenceQuality) : "—"}</strong>
-            </div>
-          </section>
+          ) : null}
 
-          <section className="inspector-card" aria-labelledby="recent-runs-title">
-            <h3 id="recent-runs-title">{t.recentRuns}</h3>
-            {runHistory.length ? (
-              <ol className="recent-list">
-                {[...runHistory].slice(-5).reverse().map((snapshot) => (
-                  <li key={snapshot.verificationId}>
-                    <strong>{snapshot.providerLabel}</strong>
-                    <span>{snapshot.claimedModel || "—"}</span>
-                    <small>
-                      {new Intl.DateTimeFormat(locale === "fa" ? "fa-IR-u-nu-latn" : "en-US", {
-                        dateStyle: "medium",
-                        timeStyle: "short",
-                      }).format(new Date(snapshot.timestamp))}
-                      {" · "}
-                      {formatPercent(locale, snapshot.evidenceQuality)}
-                    </small>
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <p className="hint">{t.noRecentRuns}</p>
-            )}
-          </section>
+          {activeSection === "updates" ? (
+            <div className="stack narrow" id="updates">
+              <section className="run-card" aria-labelledby="updates-title">
+                <div className="section-head">
+                  <div>
+                    <h1 id="updates-title">{t.updatesTitle}</h1>
+                    <p className="body-text">{t.updatesIntro}</p>
+                  </div>
+                  <span className="badge-mono mono" dir="ltr">
+                    {APP_VERSION}
+                  </span>
+                </div>
 
-          <section className="inspector-card" aria-labelledby="security-model-title">
-            <h3 id="security-model-title">{t.securityTitle}</h3>
-            <p className="hint inspector-copy">{t.securityBody}</p>
-          </section>
-        </aside>
-      </main>
+                <dl className="kv">
+                  <div>
+                    <dt>{t.officialRepository}</dt>
+                    <dd className="mono" dir="ltr">
+                      {githubRepository || GITHUB_REPOSITORY}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>{t.currentVersion}</dt>
+                    <dd className="mono" dir="ltr">
+                      {APP_VERSION}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>{t.datasetVersion}</dt>
+                    <dd className="mono" dir="ltr">
+                      {REFERENCE_DATASET_VERSION}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>{t.sysScoring}</dt>
+                    <dd>{t.calibrationState}</dd>
+                  </div>
+                </dl>
 
-      <footer className="footer-note">
-        <span>{t.footerSecurity}</span>
-        <span>{t.footerScores}</span>
-      </footer>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-block"
+                  onClick={() => void checkUpdates()}
+                  disabled={isCheckingUpdates}
+                >
+                  {isCheckingUpdates ? t.checkingUpdates : t.checkUpdates}
+                </button>
+
+                {updateNotice ? (
+                  <div className="alert success" role="status">
+                    {updateNotice}
+                  </div>
+                ) : null}
+                {updateError ? (
+                  <div className="alert error" role="alert">
+                    {updateError}
+                  </div>
+                ) : null}
+                {updateInfo?.updateAvailable ? (
+                  <div className="update-available" role="status">
+                    <strong>
+                      {fill(t.updateAvailable, {
+                        latest: updateInfo.latestVersion,
+                        current: updateInfo.currentVersion,
+                      })}
+                    </strong>
+                    <span>{updateInfo.releaseName}</span>
+                    <div className="hero-actions">
+                      <a className="btn btn-primary" href={updateInfo.downloadUrl} target="_blank" rel="noreferrer">
+                        {t.downloadUpdate}
+                      </a>
+                      <a className="btn btn-ghost" href={updateInfo.releaseUrl} target="_blank" rel="noreferrer">
+                        {t.viewRelease}
+                      </a>
+                    </div>
+                  </div>
+                ) : null}
+
+                <div className="divider" />
+
+                <details className="advanced-repo">
+                  <summary>{t.advancedRepository}</summary>
+                  <div className="field">
+                    <label htmlFor="github-repository">{t.githubRepository}</label>
+                    <input
+                      id="github-repository"
+                      dir="ltr"
+                      value={githubRepository}
+                      onChange={(event) => {
+                        setGithubRepository(event.target.value);
+                        if (event.target.value.trim()) {
+                          writeStorage("modelmirage-github-repo", event.target.value);
+                        } else {
+                          removeStorage("modelmirage-github-repo");
+                        }
+                        setUpdateInfo(null);
+                        setUpdateNotice("");
+                        setUpdateError("");
+                      }}
+                      placeholder="owner/model-mirage"
+                      autoComplete="off"
+                      spellCheck={false}
+                    />
+                  </div>
+                </details>
+
+                <p className="body-text muted">{t.securityBody}</p>
+              </section>
+            </div>
+          ) : null}
+        </main>
+
+        <footer className="foot">
+          <span>{t.footerSecurity}</span>
+          <span>{t.footerScores}</span>
+        </footer>
       </div>
     </div>
   );
