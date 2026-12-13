@@ -45,6 +45,7 @@ For a cloud provider, the request to that provider is online by definition. Stor
 - `src/fingerprint/adversarial.ts` - deterministic equivalent-prompt variants and cross-variant consistency analysis.
 - `src/security/urlPolicy.ts` - SSRF URL policy (metadata endpoints always blocked, private LAN opt-in); adapters also use `redirect: "error"` and bounded response reads.
 - `src/sdk/client.ts` - TypeScript SDK facade (`inspectProvider`, `inspectProviders`, baseline assessment) over the same engine the CLI/GUI use.
+- `src-tauri/src/lib.rs` - desktop shell plus a `proxy_fetch` command: provider requests run in Rust (reqwest, redirects refused, 1 MB body cap, metadata/credential URLs rejected) so APIs without CORS headers work in the WebView. The TypeScript `executeProbe` dispatcher routes through it automatically when Tauri IPC is present; browsers and Node keep the direct fetch path.
 - `src/report.ts` - Markdown report rendering.
 - `src/cli.ts` - local CLI entry point.
 

@@ -3,6 +3,16 @@
 All notable changes to ModelMirage are documented here.
 Versioning follows the tags in `package.json` / `src/version.ts`.
 
+## [0.1.6] - 2026-12-13
+
+### Added
+
+- Desktop HTTP proxy (`proxy_fetch` in `src-tauri/src/lib.rs`): the Tauri
+  app now calls provider APIs from Rust (reqwest, no redirect following,
+  1 MB response cap, metadata/credential URL rejection), so providers that
+  send no CORS headers work in the desktop app even though a browser tab
+  cannot reach them. The browser/CLI paths are unchanged.
+
 ## [0.1.5] - 2026-12-13
 
 ### Added
