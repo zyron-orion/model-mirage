@@ -16,6 +16,7 @@ body { background: #080b16; }
 .brand { gap: 10px; padding: 0 6px 29px; flex: none; }
 .brand-mark { width: 44px; height: 38px; border: 0; background: none; border-radius: 0; }
 .brand-mark .mm-brand-svg { width: 44px; height: 38px; }
+.brand-mark .mm-brand-img { width: 36px; height: 36px; object-fit: contain; display: block; }
 .brand-text strong { font-size: 16px; line-height: 1.3; letter-spacing: -.02em; }
 .brand-text small { font-size: 10px; color: #8991a8; }
 .rail-nav { gap: 1px; }

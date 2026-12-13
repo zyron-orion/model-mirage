@@ -1,27 +1,8 @@
 import { useId } from "react";
+import logoUrl from "../../assets/logo.png";
 
 export function BrandMarkM() {
-  const gradId = useId();
-  return (
-    <svg viewBox="0 0 40 36" fill="none" className="mm-brand-svg" aria-hidden="true">
-      <defs>
-        <linearGradient id={`${gradId}-a`} x1="2" y1="4" x2="38" y2="34" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#A855F7" />
-          <stop offset="55%" stopColor="#7C3AED" />
-          <stop offset="100%" stopColor="#3B82F6" />
-        </linearGradient>
-        <linearGradient id={`${gradId}-b`} x1="12" y1="6" x2="28" y2="30" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#C084FC" />
-          <stop offset="100%" stopColor="#6366F1" />
-        </linearGradient>
-      </defs>
-      <path
-        d="M3 31 11.2 5.5c.6-1.8 3-2 3.9-.3L20 14.5l4.9-9.3c.9-1.7 3.3-1.5 3.9.3L37 31h-6.6l-4.5-14.2L21.5 25a1.7 1.7 0 0 1-3 0l-4.4-8.2L9.6 31H3Z"
-        fill={`url(#${gradId}-a)`}
-      />
-      <path d="M14.1 16.8 18.5 25a1.7 1.7 0 0 0 3 0l4.4-8.2-5.9 3.6-5.9-3.6Z" fill={`url(#${gradId}-b)`} opacity="0.9" />
-    </svg>
-  );
+  return <img src={logoUrl} alt="" className="mm-brand-img" aria-hidden="true" draggable={false} />;
 }
 
 export function HologramBrain() {
