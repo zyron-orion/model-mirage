@@ -1,6 +1,6 @@
 # ModelMirage architecture and gap analysis
 
-Status date: 2026-12-10  
+Status date: 2026-12-11  
 Scope: existing TypeScript CLI + Vite/React GUI prototype in this repository.
 
 ## 1. Current architecture
@@ -46,16 +46,16 @@ Legend: **Implemented and tested** means automated tests cover the behavior. **I
 | Claimed-family inference from model name | Implemented and tested | Alias patterns for GPT, Claude, Gemini, Qwen, DeepSeek, Kimi, GLM, Llama, Mistral, Cohere, Grok, and Nova. |
 | Behavioral family scoring | Experimental | Heuristic softmax over claimed-name prior, self-identification, JSON success, and substantive answers. Not calibrated. |
 | Exact model/version identification | Unsupported as proof | Current output must not be treated as calibrated probability or exact-model proof. |
-| Anthropic native adapter | Unsupported before this upgrade | Phase 2 adds a native Messages adapter. |
-| Google Gemini native adapter | Unsupported before this upgrade | Phase 2 adds a native generateContent adapter. |
-| Reference-profile database | Unsupported before this upgrade | Phase 6 adds a versioned seed registry; profiles remain unvalidated until benchmark data exists. |
-| Anti-spoofing evidence records | Experimental after this upgrade | Metadata and identity inconsistencies are recorded separately from family similarity. |
+| Anthropic native adapter | Implemented and tested | Native Messages adapter with response-parsing tests and a max_tokens reasoning retry; no real-provider run yet. |
+| Google Gemini native adapter | Implemented and tested | Native generateContent adapter with response-parsing tests and a MAX_TOKENS thought retry; absent modelVersion is no longer masked as returned metadata. |
+| Reference-profile database | Experimental | Versioned seed registry (`seed-2026-12-10-unvalidated`); profiles remain unvalidated until benchmark data exists. |
+| Anti-spoofing evidence records | Implemented and tested | Metadata and identity inconsistencies (including reasoning-only self-identification) are recorded separately from family similarity. Classifications remain experimental signals, not proof. |
 | Statistical fingerprinting | Partial / experimental | Latency and token observations are collected; repeated-run statistics are limited. |
 | Infrastructure fingerprinting | Unsupported | No reliable hardware/backend identification is claimed. |
 | Adaptive/multi-round testing | Partial after this upgrade | Deterministic shuffle, paraphrase variants, and repeat rounds are added without claiming calibrated adaptation. |
 | Unknown-model discovery | Partial | Claimed model becomes optional in the core/UI flow; open-set output returns unknown/inconclusive when evidence is weak. |
 | Historical drift monitoring | Partial | Runs can be exported and compared manually; scheduled monitoring is not implemented. |
-| PDF report | Unsupported | Markdown, JSON, and CSV are the implemented machine-readable/text outputs. A browser print-to-PDF path is not presented as native PDF generation. |
+| PDF report | Implemented (GUI) | The GUI exports a native PDF rendered from the Markdown report via `ui/pdfReport.ts`. Arabic-script (Persian) lines are shaped by the browser canvas and embedded as images because pdf-lib standard fonts cannot encode or shape them; those lines are visually correct but not extractable as text. Pure-Latin lines remain selectable text. JSON/CSV remain the lossless outputs. CLI formats are Markdown, JSON, and CSV. |
 | Desktop packaging | Unsupported | GUI is a Vite browser prototype. Tauri packaging remains a later phase. |
 | OS credential-store storage | Unsupported | Browser prototype keeps keys in tab memory; CLI relies on env/config. Desktop phase must use the OS store. |
 
@@ -111,6 +111,32 @@ Reports are useful summaries, but they do not yet include a complete verificatio
 9. **Tests:** add adapter, scoring, anti-spoofing, adaptive-suite, report, and unknown-model tests.
 10. **Research verification:** verify each cited paper's bibliographic record and black-box applicability before adopting a method from it.
 
-## 6. Preservation rule
+## 6. Phase 4 additions (2026-12-11)
 
-Existing CLI, GUI, mock provider, update checker, fallback separation, and tests are retained. New modules are added beside them; only scoring labels and contracts are changed where needed for honesty and extensibility.
+Phase 4 added a modular analytical layer over the existing executions.
+Full per-capability status, files, tests, and limitations are recorded in
+`docs/PHASE4.md`. Summary:
+
+| Capability | Status | Notes |
+|---|---|---|
+| Deep Model DNA (versioned, comparable) | Implemented and tested | `src/fingerprint/dna.ts`; descriptive features only, insufficiency is reported instead of guessed. |
+| Lineage/behavioral clustering graph | Experimental | `src/fingerprint/lineage.ts`; proximity edges explicitly do not claim derivation or shared weights. |
+| Multi-Engine Consensus (8 engines) | Implemented and tested | `src/fingerprint/consensus.ts`; conflicts are reported, shared signals are de-correlated, disagreement stays inconclusive. |
+| Adaptive Benchmark Intelligence (planner) | Implemented and tested | `planNextBenchmarks` in `adaptive.ts`; missing-category-first planning with sufficiency and budget stops. |
+| Hidden Routing & Substitution analysis | Implemented and tested | `src/fingerprint/routing.ts`; possible-substitution is a retest signal, never proof. |
+| Explainable Verification | Implemented and tested | `src/fingerprint/explanation.ts`; supporting/opposing/missing/config-sensitive/cannot-prove records. |
+| Differential Testing | Implemented and tested | `src/fingerprint/differential.ts`; settings-caused differences separated from unexplained ones. |
+| Unknown Model Discovery (open-set) | Experimental | `src/fingerprint/openSet.ts`; nearest families + pending-review candidate, never an invented name. |
+| Stress & Robustness Lab suite | Implemented and tested | `src/fingerprint/stressProbes.ts`; bounded suite executed through the existing runner. |
+| Scientific metrics library | Implemented and tested | `src/evaluation/metrics.ts`; pure functions + split-leakage guard. |
+| Labeled calibration dataset / calibrated probabilities | Unsupported | No labeled dataset exists yet; `calibratedProbability` and `classifierConfidence` remain `null`. |
+| Real-provider multi-family acceptance | Not tested | Verified against the local deterministic mock over HTTP and in the GUI; no real keys/endpoints were available. |
+| Request budget | Implemented and tested | Runner `maxRequests` + CLI `--max-requests`; exact-count stop verified. |
+| Persistent evidence database / scheduled drift runs | Unsupported | Evidence and snapshots remain per-run/local; scheduling is still a later phase. |
+
+## 7. Compatibility
+
+The existing CLI, GUI, mock provider, update checker, fallback separation, and
+tests keep working. Phase 4 modules sit beside them, and only scoring labels and
+contracts changed. Older serialized assessments still load because the new
+fields are optional.

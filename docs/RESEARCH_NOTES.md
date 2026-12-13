@@ -1,6 +1,6 @@
 # Research notes
 
-The master prompt supplied nine candidate sources on LLM fingerprinting and tamper detection. No method from those sources is claimed as implemented in the current code until each source has been opened and checked.
+Nine candidate sources on LLM fingerprinting and tamper detection were collected for review. No method from them is claimed as implemented in the current code until each source has been opened and checked.
 
 ## Verification status
 

@@ -1,4 +1,4 @@
-import { GITHUB_REPOSITORY } from "../version.js";
+import { GITHUB_REPOSITORY, GITHUB_REPOSITORY_PLACEHOLDER } from "../version.js";
 
 export interface ReleaseAsset {
   name: string;
@@ -62,10 +62,17 @@ export function compareVersions(a: string, b: string): number {
     if (r === undefined) return 1;
     const ln = Number(l);
     const rn = Number(r);
-    if (Number.isFinite(ln) && Number.isFinite(rn)) {
+    const lNumeric = /^\d+$/.test(l);
+    const rNumeric = /^\d+$/.test(r);
+    // Semver rule: numeric identifiers always rank below alphanumeric ones.
+    if (lNumeric && rNumeric) {
       if (ln !== rn) return ln - rn;
+    } else if (lNumeric) {
+      return -1;
+    } else if (rNumeric) {
+      return 1;
     } else if (l !== r) {
-      return l.localeCompare(r);
+      return l < r ? -1 : 1;
     }
   }
   return 0;
@@ -73,6 +80,21 @@ export function compareVersions(a: string, b: string): number {
 
 export function isValidGitHubRepository(value: string): boolean {
   return /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(value.trim());
+}
+
+/**
+ * Placeholder slugs that ship in the source/docs before a real repository
+ * exists. They are syntactically valid (`owner/repo`) but must never be sent
+ * to the GitHub API: the check is simply not configured until a maintainer
+ * replaces `GITHUB_REPOSITORY` in `src/version.ts` (or sets the build env).
+ */
+const PLACEHOLDER_REPOSITORIES: ReadonlySet<string> = new Set([
+  GITHUB_REPOSITORY_PLACEHOLDER.trim().toLowerCase(),
+  "owner/model-mirage",
+]);
+
+export function isPlaceholderRepository(value: string): boolean {
+  return PLACEHOLDER_REPOSITORIES.has(value.trim().toLowerCase());
 }
 
 /**
@@ -86,7 +108,15 @@ export function resolveConfiguredRepository(
   envValue?: string | undefined,
   builtIn: string = GITHUB_REPOSITORY,
 ): string {
-  return override?.trim() || envValue?.trim() || builtIn;
+  // Placeholder values are skipped so a stale placeholder saved as an
+  // override cannot shadow a real env/built-in value; if everything is a
+  // placeholder the built-in is returned so callers can show the
+  // "not configured" state instead of an empty field.
+  for (const candidate of [override, envValue, builtIn]) {
+    const value = candidate?.trim();
+    if (value && !isPlaceholderRepository(value)) return value;
+  }
+  return builtIn;
 }
 
 export function selectReleaseAsset(assets: ReleaseAsset[], platformHint: string): ReleaseAsset | undefined {
@@ -120,22 +150,36 @@ export async function checkForUpdates(
   currentVersion: string,
   fetchFn: typeof fetch = fetch,
   platformHint = detectPlatformHint(),
+  timeoutMs = 15_000,
 ): Promise<UpdateInfo> {
   const repo = repository.trim();
+  if (isPlaceholderRepository(repo)) {
+    throw new UpdateCheckError(
+      "Update check is not configured: replace the placeholder GitHub repository in src/version.ts (GITHUB_REPOSITORY) before publishing.",
+    );
+  }
   if (!isValidGitHubRepository(repo)) {
     throw new UpdateCheckError("Enter a GitHub repository like owner/model-mirage.");
   }
 
   let response: Response;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     response = await fetchFn(`https://api.github.com/repos/${repo}/releases/latest`, {
       headers: {
         accept: "application/vnd.github+json",
         "x-github-api-version": "2022-11-28",
       },
+      signal: controller.signal,
     });
   } catch (error) {
+    if (error instanceof Error && (error.name === "AbortError" || error.name === "TimeoutError")) {
+      throw new UpdateCheckError(`Update check timed out after ${timeoutMs}ms.`);
+    }
     throw new UpdateCheckError(error instanceof Error ? error.message : "Network request failed.");
+  } finally {
+    clearTimeout(timer);
   }
 
   if (response.status === 404) {

@@ -1,4 +1,5 @@
 import type { FamilyId } from "../types.js";
+import { hostMatchesDomain, hostnameOf } from "../hostname.js";
 
 export const REFERENCE_DATASET_VERSION = "seed-2026-12-10-unvalidated";
 
@@ -111,20 +112,24 @@ export function profileForFamily(family: FamilyId): ReferenceProfile | undefined
 
 export function inferProviderFromBaseUrl(baseUrl: string): string | undefined {
   try {
-    const host = new URL(baseUrl).hostname.toLowerCase();
-    if (host.includes("openai.com")) return "OpenAI";
-    if (host.includes("anthropic.com")) return "Anthropic";
-    if (host.includes("generativelanguage.googleapis.com")) return "Google";
+    // Canonical providers match by hostname suffix, so lookalike hosts such
+    // as `notopenai.com.evil.example` are never attributed to them. The
+    // remaining keyword checks cover regional/platform hosts with no single
+    // canonical domain; they only affect this display label, never routing.
+    const host = hostnameOf(baseUrl);
+    if (hostMatchesDomain(host, "openai.com")) return "OpenAI";
+    if (hostMatchesDomain(host, "anthropic.com")) return "Anthropic";
+    if (hostMatchesDomain(host, "generativelanguage.googleapis.com")) return "Google";
     if (host.includes("dashscope") || host.includes("aliyuncs")) return "Alibaba Cloud";
-    if (host.includes("deepseek.com")) return "DeepSeek";
-    if (host.includes("moonshot")) return "Moonshot AI";
+    if (hostMatchesDomain(host, "deepseek.com")) return "DeepSeek";
+    if (hostMatchesDomain(host, "moonshot.ai") || hostMatchesDomain(host, "moonshot.cn")) return "Moonshot AI";
     if (host.includes("zhipu") || host.includes("bigmodel")) return "Zhipu AI";
     if (host.includes("volces") || host.includes("bytepluses")) return "ByteDance Volcano Engine";
     if (host.includes("baidu") || host.includes("qianfan")) return "Baidu";
     if (host.includes("tencent")) return "Tencent Cloud";
-    if (host.includes("mistral")) return "Mistral AI";
-    if (host.includes("cohere")) return "Cohere";
-    if (host.includes("x.ai")) return "xAI";
+    if (hostMatchesDomain(host, "mistral.ai")) return "Mistral AI";
+    if (hostMatchesDomain(host, "cohere.com") || hostMatchesDomain(host, "cohere.ai")) return "Cohere";
+    if (hostMatchesDomain(host, "x.ai")) return "xAI";
     if (host.includes("bedrock") || host.includes("amazonaws")) return "Amazon Bedrock";
     return undefined;
   } catch {

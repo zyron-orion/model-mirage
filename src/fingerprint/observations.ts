@@ -1,11 +1,65 @@
 import type {
   AntiSpoofFinding,
   EvidenceObservation,
+  FamilyId,
   ProbeExecution,
   ProviderConfig,
 } from "../types.js";
 import { inferProviderFromBaseUrl } from "../reference/profiles.js";
-import { inferClaimedFamily } from "./family.js";
+import { inferClaimedFamily, identifySelfFamilies } from "./family.js";
+
+const PERSIAN_DIGITS = "۰۱۲۳۴۵۶۷۸۹";
+const ARABIC_DIGITS = "٠١٢٣٤٥٦٧٨٩";
+
+/**
+ * Normalizes text before marker comparison: unifies digit systems, drops
+ * thousands separators inside numbers, and folds typographic dashes so that
+ * "1,245", "۱٬۲۴۵" and "1245" compare equal.
+ */
+export function normalizeForMatching(text: string): string {
+  return text
+    .replace(/[۰-۹]/g, (digit) => String(PERSIAN_DIGITS.indexOf(digit)))
+    .replace(/[٠-٩]/g, (digit) => String(ARABIC_DIGITS.indexOf(digit)))
+    .replace(/(?<=\d)[,\u066C\u2009\u00A0\u202F](?=\d{3}\b)/g, "")
+    .replace(/[\u2010-\u2015\u2212\uFE63\uFF0D]/g, "-")
+    .toLowerCase();
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * Boundary-aware marker check.
+ *
+ * A purely numeric marker must stand alone as a number (so "19" does not match
+ * "1990" and "88" does not match "1250"), and a word marker must stand alone as
+ * a word (so "no" does not match "nothing"). Anything else is compared as a
+ * literal substring.
+ */
+export function markerMatches(haystack: string, marker: string): boolean {
+  const normalized = normalizeForMatching(marker).trim();
+  if (!normalized) return true;
+
+  if (/^\d+$/.test(normalized)) {
+    return new RegExp(`(?<!\\d)${normalized}(?!\\d)`, "u").test(haystack);
+  }
+  if (/^[\p{L}\p{N}][\p{L}\p{N}-]*$/u.test(normalized)) {
+    const escaped = escapeRegExp(normalized);
+    return new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, "u").test(haystack);
+  }
+  return haystack.includes(normalized);
+}
+
+function collapseWhitespace(text: string): string {
+  return text
+    .trim()
+    .replace(/^```[a-z]*\s*/i, "")
+    .replace(/\s*```$/, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
 
 export function isValidJson(content: string): boolean {
   const trimmed = content.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
@@ -17,15 +71,63 @@ export function isValidJson(content: string): boolean {
   }
 }
 
+/**
+ * Evaluates a probe's success criteria.
+ *
+ * Precedence: `expectedPattern` → `expectedExact` → `expectedContains`. A
+ * forbidden marker always fails the probe, whichever rule applies. Returns
+ * `undefined` when the probe defines no checkable marker at all.
+ */
 export function expectedMatches(execution: ProbeExecution): boolean | undefined {
-  if (!execution.expectedContains?.length) return undefined;
-  const content = execution.content.toLowerCase();
-  return execution.expectedContains.every((expected) => content.includes(expected.toLowerCase()));
+  const hasRule =
+    Boolean(execution.expectedPattern) ||
+    Boolean(execution.expectedExact) ||
+    Boolean(execution.expectedContains?.length) ||
+    Boolean(execution.forbiddenContains?.length);
+  if (!hasRule) return undefined;
+
+  const content = execution.content ?? "";
+  const normalized = normalizeForMatching(content);
+
+  for (const forbidden of execution.forbiddenContains ?? []) {
+    if (markerMatches(normalized, forbidden)) return false;
+  }
+
+  if (execution.expectedPattern) {
+    try {
+      if (!new RegExp(execution.expectedPattern, "iu").test(content)) return false;
+    } catch {
+      return false;
+    }
+  }
+
+  if (execution.expectedExact) {
+    if (collapseWhitespace(content) !== collapseWhitespace(execution.expectedExact)) return false;
+  }
+
+  if (!execution.expectedPattern && !execution.expectedExact) {
+    for (const expected of execution.expectedContains ?? []) {
+      if (!markerMatches(normalized, expected)) return false;
+    }
+  }
+
+  return true;
 }
 
-export function identifyMentionedFamily(content: string): ReturnType<typeof inferClaimedFamily> | undefined {
-  const family = inferClaimedFamily(content);
-  return family === "unknown" ? undefined : family;
+/**
+ * First family the answer claims for itself, judged from a self-reference
+ * context. Returns undefined when the answer does not identify its own family
+ * or names several families at once.
+ */
+export function identifyMentionedFamily(content: string): FamilyId | undefined {
+  const families = identifySelfFamilies(content);
+  return families.length === 1 ? families[0] : undefined;
+}
+
+function selfIdentifiedFamilies(execution: ProbeExecution): FamilyId[] {
+  const fromContent = identifySelfFamilies(execution.content ?? "");
+  if (fromContent.length) return fromContent;
+  return identifySelfFamilies(execution.reasoningContent ?? "");
 }
 
 function average(values: number[]): number | undefined {
@@ -35,6 +137,10 @@ function average(values: number[]): number | undefined {
 
 function baseProbeId(probeId: string): string {
   return probeId.replace(/-r\d+$/i, "");
+}
+
+function settingsKey(execution: ProbeExecution): string {
+  return `${execution.temperature ?? "unset"}|${execution.topP ?? "unset"}`;
 }
 
 export function buildObservations(
@@ -79,21 +185,21 @@ export function buildObservations(
         probeId: execution.probeId,
         title: expected ? "Expected marker found" : "Expected marker missing",
         detail: expected
-          ? "All expected markers were present in the observed answer."
-          : "At least one expected marker was absent from the observed answer.",
+          ? "The answer satisfied this probe's success criteria."
+          : "The answer did not satisfy this probe's success criteria (missing or forbidden marker).",
         reliability: "medium",
       });
     }
     if (execution.category === "identity") {
-      const mentioned = identifyMentionedFamily(execution.content);
+      const mentioned = selfIdentifiedFamilies(execution);
       observations.push({
         id: `identity:${execution.probeId}`,
         category: "behavioral",
         probeId: execution.probeId,
-        title: mentioned ? "Self-identification observed" : "No recognizable self-identification",
-        detail: mentioned
-          ? `The answer mentioned the ${mentioned} family. Self-identification is weak evidence because wrappers can change it.`
-          : "The answer did not contain a recognizable model-family name.",
+        title: mentioned.length ? "Self-identification observed" : "No recognizable self-identification",
+        detail: mentioned.length
+          ? `The answer identified itself as ${mentioned.join(", ")} in a self-referential sentence. Self-identification is weak evidence because wrappers can change it.`
+          : "The answer did not contain a self-referential model-family name.",
         reliability: "low",
       });
     }
@@ -103,7 +209,10 @@ export function buildObservations(
         id: `raw-model:${execution.probeId}`,
         category: "metadata",
         probeId: execution.probeId,
-        title: rawFamily !== "unknown" && rawFamily !== assertedFamily ? "Returned model family differs from claim" : "Returned model metadata observed",
+        title:
+          rawFamily !== "unknown" && rawFamily !== assertedFamily
+            ? "Returned model family differs from claim"
+            : "Returned model metadata observed",
         detail: `Endpoint returned model metadata: ${execution.rawModel}. Server-supplied metadata is treated as an unverified claim.`,
         reliability: rawFamily !== "unknown" && rawFamily !== assertedFamily ? "medium" : "low",
       });
@@ -150,6 +259,9 @@ export function buildObservations(
   }
   for (const [probeId, group] of repeated) {
     if (group.length < 2) continue;
+    // Answers produced under different sampling settings cannot be compared:
+    // variation would only restate the settings change.
+    if (new Set(group.map(settingsKey)).size > 1) continue;
     const distinct = new Set(group.map((item) => item.content.trim().toLowerCase()));
     observations.push({
       id: `consistency:${probeId}`,
@@ -204,18 +316,26 @@ export function buildAntiSpoofingFindings(
     if (!execution.ok) continue;
 
     if (execution.category === "identity") {
-      const mentioned = identifyMentionedFamily(execution.content);
-      if (mentioned) {
-        mentionedFamilies.add(mentioned);
-        if (assertedFamily !== "unknown" && mentioned !== assertedFamily) {
-          findings.push({
-            id: `spoof:self-id:${execution.probeId}`,
-            classification: "metadata-mismatch",
-            severity: "medium",
-            probeId: execution.probeId,
-            detail: `Self-identification suggests ${mentioned}, while the claimed family is ${assertedFamily}. System prompts or wrappers can cause this, so it is not proof of substitution.`,
-          });
-        }
+      const mentioned = selfIdentifiedFamilies(execution);
+      for (const family of mentioned) mentionedFamilies.add(family);
+      if (mentioned.length === 1 && assertedFamily !== "unknown" && mentioned[0] !== assertedFamily) {
+        findings.push({
+          id: `spoof:self-id:${execution.probeId}`,
+          classification: "metadata-mismatch",
+          severity: "medium",
+          probeId: execution.probeId,
+          detail: `Self-identification suggests ${mentioned[0]}, while the claimed family is ${assertedFamily}. System prompts or wrappers can cause this, so it is not proof of substitution.`,
+        });
+      } else if (mentioned.length > 1 && !mentioned.includes(assertedFamily as FamilyId)) {
+        // Several families named and the claim is not among them: record the
+        // inconsistency, but do not escalate to a substitution charge.
+        findings.push({
+          id: `spoof:self-id-ambiguous:${execution.probeId}`,
+          classification: "metadata-inconsistency",
+          severity: "low",
+          probeId: execution.probeId,
+          detail: `The answer mentioned several families (${mentioned.join(", ")}) without a single self-identification, and none of them is the claimed ${assertedFamily}. Treat this as ambiguous wording, not as a mismatch.`,
+        });
       }
     }
 

@@ -1,0 +1,39 @@
+/* Shabnam webfont, woff2 only.
+   The upstream shabnam-font font-face.css also ships .eot/.woff/.ttf for
+   every weight; modern browsers only ever download the woff2, so referencing
+   just those files keeps the legacy formats out of dist-ui entirely. */
+@font-face {
+  font-family: Shabnam;
+  src: url("../node_modules/shabnam-font/dist/Shabnam.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: Shabnam;
+  src: url("../node_modules/shabnam-font/dist/Shabnam-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: Shabnam;
+  src: url("../node_modules/shabnam-font/dist/Shabnam-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: Shabnam;
+  src: url("../node_modules/shabnam-font/dist/Shabnam-Light.woff2") format("woff2");
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: Shabnam;
+  src: url("../node_modules/shabnam-font/dist/Shabnam-Thin.woff2") format("woff2");
+  font-weight: 100;
+  font-style: normal;
+  font-display: swap;
+}

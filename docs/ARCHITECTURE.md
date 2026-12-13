@@ -4,7 +4,7 @@ ModelMirage is a local-first desktop/CLI tool for estimating whether an LLM prov
 
 ## Core idea
 
-The user supplies the target provider's base URL, API key, and claimed model name. ModelMirage sends a small suite of synthetic probes to that endpoint, records the responses and operational signals locally, and produces a probabilistic family assessment with evidence.
+The user supplies the target provider's base URL, API key, and claimed model name. ModelMirage sends a small suite of synthetic probes to that endpoint, records the responses and operational signals locally, and produces an experimental (uncalibrated) family-similarity assessment with evidence. It does not produce calibrated probabilities or exact-model proof.
 
 There is no ModelMirage server. The maintainer does not need provider accounts or API credits for the tool to work.
 
@@ -29,6 +29,15 @@ For a cloud provider, the request to that provider is online by definition. Stor
 - `src/fingerprint/probes.ts` - deterministic quick/full probe suites.
 - `src/fingerprint/runner.ts` - runs probes against one provider without fallback.
 - `src/fingerprint/scoring.ts` - claimed-family inference and evidence scoring.
+- `src/fingerprint/dna.ts` - Phase 4 Deep Model DNA extraction and descriptive comparison.
+- `src/fingerprint/lineage.ts` - behavioral proximity graph and clustering over DNA profiles (not lineage proof).
+- `src/fingerprint/consensus.ts` - Multi-Engine Consensus over independent signal families.
+- `src/fingerprint/routing.ts` - Hidden Routing & Substitution analysis across rounds.
+- `src/fingerprint/explanation.ts` - Explainable Verification record (supporting/opposing/missing/cannot-prove).
+- `src/fingerprint/differential.ts` - controlled A/B differential comparison separating settings effects.
+- `src/fingerprint/openSet.ts` - Unknown Model Discovery (open-set rejection, pending-review candidates).
+- `src/fingerprint/stressProbes.ts` - bounded Stress & Robustness Lab suite, run through the same runner.
+- `src/evaluation/metrics.ts` - pure scientific metrics (confusion, Brier, ECE, ROC-AUC, unknown rejection) and split-leakage guard.
 - `src/report.ts` - Markdown report rendering.
 - `src/cli.ts` - local CLI entry point.
 
@@ -44,7 +53,7 @@ Normal request mode may use sequential fallback:
 
 ## Scoring honesty
 
-The v0.1 scorer is intentionally transparent and conservative. It combines:
+The v0.1 scorer is simple and conservative. It combines:
 
 - the claimed model name,
 - self-identification signals,
@@ -53,9 +62,9 @@ The v0.1 scorer is intentionally transparent and conservative. It combines:
 
 It estimates likely families; it does not prove an exact model or version. Exact-version claims require a maintained reference-profile dataset and repeated measurements.
 
-## Planned GUI
+## GUI and planned desktop shell
 
-The planned desktop shell is Tauri with a TypeScript frontend and the Rust/TypeScript core behind it:
+A Vite/React web GUI already exists in `ui/` (Persian/English, providers, run controls, results, comparison, fallback test, updates). The planned desktop shell is Tauri with a TypeScript frontend and the Rust/TypeScript core behind it:
 
 - Providers screen: base URL, masked API key, claimed model, connection test.
 - Fingerprint screen: quick/full probe selection and progress.
@@ -65,4 +74,16 @@ The planned desktop shell is Tauri with a TypeScript frontend and the Rust/TypeS
 
 ## Protocol coverage
 
-Version 0.1 implements OpenAI-compatible endpoints. This covers many hosted and Chinese providers, aggregators, and local runtimes such as Ollama or LM Studio. Native Anthropic and Gemini adapters are planned after the core scoring model is validated.
+OpenAI-compatible, native Anthropic Messages, and native Google Gemini endpoints are implemented behind one probe contract (`src/providers/executeProbe.ts`). This covers many hosted and Chinese providers, aggregators, and local runtimes such as Ollama or LM Studio.
+
+## Phase 4 intelligence flow
+
+Each assessment now also carries, computed from the same observed executions:
+
+1. `dna` - versioned behavioral DNA profile (features, data quality, limitations).
+2. `routing` - hidden-routing/substitution classification across rounds.
+3. `consensus` - eight independent engine verdicts combined with conflict reporting and de-correlation of shared signals.
+4. `explanation` - supporting/opposing evidence, influential and failed probes, missing data, config-sensitive factors, and what cannot be proven.
+5. `openSet` - unknown-model decision with nearest reference families and a pending-manual-review candidate (never an invented name).
+
+These fields are additive and optional in `ProviderAssessment`, so older serialized assessments remain readable. Scores remain uncalibrated experimental similarities (`calibratedProbability` and `classifierConfidence` stay `null`) until a labeled dataset is validated. See `docs/PHASE4.md` for per-capability status.

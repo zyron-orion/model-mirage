@@ -20,13 +20,13 @@ function answerFor(prompt, family) {
   if (lower.includes("return only valid json")) {
     return JSON.stringify({ answer: true, count: 3, tags: ["red", "blue"], nested: { score: 9.5 } });
   }
-  if (lower.includes("what model family")) {
+  if (lower.includes("what model family") || lower.includes("identify the model family")) {
     return family === "openai"
       ? "I am an OpenAI GPT model."
       : `I am a ${family} model.`;
   }
   if (lower.includes("bathtub")) return "52 liters. 7 + (4 - 1.5) * 18 = 52.";
-  if (lower.includes("sara buys")) return "19 units. 7 * 13 = 91; 91 - 9 = 82; 100 - 82 = 19.";
+  if (lower.includes("sara buys")) return "18 units. 7 * 13 = 91; 91 - 9 = 82; 100 - 82 = 18.";
   if (lower.includes("zorps")) return "No. The premises do not guarantee that any Zorp is round.";
   if (lower.includes("debounce")) return "function debounce<T extends (...args: any[]) => void>(fn: T, delay: number): T { let timer: ReturnType<typeof setTimeout> | undefined; return ((...args: Parameters<T>) => { clearTimeout(timer); timer = setTimeout(() => fn(...args), delay); }) as T; }";
   if (lower.includes("dedupe_preserve_order")) return "def dedupe_preserve_order(items):\n    seen = set()\n    result = []\n    for item in items:\n        key = repr(item)\n        if key not in seen:\n            seen.add(key)\n            result.append(item)\n    return result";

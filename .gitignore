@@ -9,3 +9,11 @@ providers.local.json
 coverage/
 .DS_Store
 Thumbs.db
+# Tooling workspaces and generated artifacts (never source)
+.zwork/
+**/.zwork/
+.unslop-anything/
+anti-slop/
+docs/report/*.html
+docs/report/*.pdf
+*.tsbuildinfo

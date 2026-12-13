@@ -3,8 +3,11 @@ import type { ErrorKind, ProbeError } from "../types.js";
 export function redactSecrets(text: string): string {
   return text
     .replace(/\bBearer\s+[A-Za-z0-9._~+/=-]+/gi, "Bearer [redacted]")
-    .replace(/\b(sk-[A-Za-z0-9_-]{8,}|ghp_[A-Za-z0-9_]{8,}|AKIA[A-Z0-9]{16})\b/g, "[redacted-secret]")
-    .replace(/\b(api[_-]?key|apikey|authorization|password|secret)\s*[:=]\s*[^\s,;]+/gi, "$1=[redacted]");
+    .replace(/\b(sk-[A-Za-z0-9_-]{8,}|sk-ant-[A-Za-z0-9_-]{8,}|ghp_[A-Za-z0-9_]{8,}|AKIA[A-Z0-9]{16})\b/g, "[redacted-secret]")
+    .replace(/\bAIza[0-9A-Za-z_-]{10,}/g, "[redacted-secret]")
+    .replace(/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,}/g, "[redacted-token]")
+    .replace(/\b(api[_-]?key|apikey|x-api-key|x-goog-api-key|authorization|password|secret|token)\s*[:=]\s*[^\s,;&]+/gi, "$1=[redacted]")
+    .replace(/([?&](?:key|api_key|apikey|token|access_token)=)[^\s&#]+/gi, "$1[redacted]");
 }
 
 function compact(text: string, maxLength = 500): string {

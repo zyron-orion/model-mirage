@@ -9,11 +9,38 @@ export interface ExecuteOptions {
   topP?: number;
 }
 
+interface RequestShape {
+  /** Send `max_completion_tokens` instead of the legacy `max_tokens`. */
+  useCompletionTokens: boolean;
+  /** Send `temperature`/`top_p` at all. */
+  includeTemperature: boolean;
+}
+
 export function buildChatCompletionsUrl(baseUrl: string): string {
   const trimmed = baseUrl.trim().replace(/\/+$/, "");
   if (trimmed.endsWith("/chat/completions")) return trimmed;
+  // Bases that already carry the OpenAI-compat prefix (for example
+  // DeepInfra's https://api.deepinfra.com/v1/openai) only need the suffix.
+  if (trimmed.endsWith("/openai")) return `${trimmed}/chat/completions`;
   if (trimmed.endsWith("/v1")) return `${trimmed}/chat/completions`;
   return `${trimmed}/v1/chat/completions`;
+}
+
+/**
+ * Reasoning-series endpoints reject the legacy sampling parameters:
+ * `max_tokens` is replaced by `max_completion_tokens` and non-default
+ * temperatures are refused. Detecting them up front avoids a guaranteed 400.
+ */
+export function isReasoningModel(model: string): boolean {
+  const id = model.trim().toLowerCase();
+  if (!id) return false;
+  return (
+    /(^|[/:-])o[1-9](-|$)/.test(id) ||
+    /gpt-5/.test(id) ||
+    /gpt-4\.5/.test(id) ||
+    /gpt-4\.1-(mini|nano)/.test(id) ||
+    /\bcodex\b/.test(id)
+  );
 }
 
 function textFromParts(value: unknown): string {
@@ -48,6 +75,7 @@ function extractMessage(data: unknown): ExtractedMessage {
   const first = choices[0] as Record<string, unknown> | undefined;
   const message = (first?.message ?? first) as Record<string, unknown> | undefined;
 
+  // `content` can legitimately be null (refusal, tool-call-only answer).
   const content = redactSecrets(
     textFromParts(message?.content) || (typeof first?.text === "string" ? first.text : ""),
   );
@@ -91,9 +119,10 @@ export async function executeOpenAiCompatibleProbe(
   const temperature = options.temperature ?? probe.temperature ?? provider.temperature ?? 0;
   const topP = options.topP ?? probe.topP ?? provider.topP;
 
-  const attemptOnce = async (maxTokens: number): Promise<ProbeExecution> => {
+  const attemptOnce = async (maxTokens: number, shape: RequestShape): Promise<ProbeExecution> => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const startedAt = Date.now();
     try {
       const headers: Record<string, string> = {
         "content-type": "application/json",
@@ -107,14 +136,15 @@ export async function executeOpenAiCompatibleProbe(
         body: JSON.stringify({
           model: provider.model,
           messages: [{ role: "user", content: probe.prompt }],
-          temperature,
-          ...(topP === undefined ? {} : { top_p: topP }),
-          max_tokens: maxTokens,
+          ...(shape.includeTemperature
+            ? { temperature, ...(topP === undefined ? {} : { top_p: topP }) }
+            : {}),
+          ...(shape.useCompletionTokens ? { max_completion_tokens: maxTokens } : { max_tokens: maxTokens }),
         }),
         signal: controller.signal,
       });
 
-      const latencyMs = Date.now() - overallStartedAt;
+      const latencyMs = Date.now() - startedAt;
       if (!response.ok) {
         const bodyText = await response.text().catch(() => "");
         return {
@@ -125,8 +155,8 @@ export async function executeOpenAiCompatibleProbe(
           content: "",
           latencyMs,
           metadata: collectSafeHeaders(response),
-          temperature,
-          topP,
+          temperature: shape.includeTemperature ? temperature : undefined,
+          topP: shape.includeTemperature ? topP : undefined,
           error: classifyHttpError(response.status, bodyText),
         };
       }
@@ -145,8 +175,8 @@ export async function executeOpenAiCompatibleProbe(
         rawModel: extracted.rawModel,
         finishReason: extracted.finishReason,
         metadata: collectSafeHeaders(response),
-        temperature,
-        topP,
+        temperature: shape.includeTemperature ? temperature : undefined,
+        topP: shape.includeTemperature ? topP : undefined,
         usage: extractUsage(data),
       };
     } catch (error) {
@@ -156,9 +186,9 @@ export async function executeOpenAiCompatibleProbe(
         providerId: provider.id,
         ok: false,
         content: "",
-        latencyMs: Date.now() - overallStartedAt,
-        temperature,
-        topP,
+        latencyMs: Date.now() - startedAt,
+        temperature: shape.includeTemperature ? temperature : undefined,
+        topP: shape.includeTemperature ? topP : undefined,
         error: classifyThrownError(error, timeoutMs),
       };
     } finally {
@@ -166,18 +196,41 @@ export async function executeOpenAiCompatibleProbe(
     }
   };
 
-  const first = await attemptOnce(probe.maxTokens);
-  if (first.ok && !first.content.trim() && first.finishReason === "length") {
+  const reasoning = isReasoningModel(provider.model);
+  let shape: RequestShape = { useCompletionTokens: reasoning, includeTemperature: !reasoning };
+  let result = await attemptOnce(probe.maxTokens, shape);
+
+  // Older/newer gateways disagree about the parameter names. When a 400/422
+  // names the offending field, retry once with the corrected shape instead of
+  // reporting a permanent capability failure.
+  const errorMessage = (result.error?.message ?? "").toLowerCase();
+  const paramRejected =
+    !result.ok &&
+    (result.error?.status === 400 || result.error?.status === 422 || result.error?.status === 404);
+  if (paramRejected) {
+    if (!shape.useCompletionTokens && /max_completion_tokens|max_tokens/.test(errorMessage)) {
+      shape = { ...shape, useCompletionTokens: true };
+      const retry = await attemptOnce(probe.maxTokens, shape);
+      if (retry.ok) result = retry;
+    } else if (shape.includeTemperature && /temperature|top_p/.test(errorMessage)) {
+      shape = { ...shape, includeTemperature: false };
+      const retry = await attemptOnce(probe.maxTokens, shape);
+      if (retry.ok) result = retry;
+    }
+  }
+
+  if (result.ok && !result.content.trim() && result.finishReason === "length") {
     const retryMaxTokens = Math.min(4096, Math.max(probe.maxTokens * 4, 1024));
     if (retryMaxTokens > probe.maxTokens) {
-      const retry = await attemptOnce(retryMaxTokens);
+      const retry = await attemptOnce(retryMaxTokens, shape);
+      if (!retry.ok) return result;
       return {
         ...retry,
-        content: retry.content || first.content,
-        reasoningContent: retry.reasoningContent ?? first.reasoningContent,
+        content: retry.content || result.content,
+        reasoningContent: retry.reasoningContent ?? result.reasoningContent,
         latencyMs: Date.now() - overallStartedAt,
       };
     }
   }
-  return first;
+  return result;
 }

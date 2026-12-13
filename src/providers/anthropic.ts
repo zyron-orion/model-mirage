@@ -37,91 +37,116 @@ export async function executeAnthropicProbe(
   const doFetch = options.fetchFn ?? fetch;
   const temperature = options.temperature ?? probe.temperature ?? provider.temperature ?? 0;
   const topP = options.topP ?? probe.topP ?? provider.topP;
-  const startedAt = Date.now();
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const overallStartedAt = Date.now();
 
-  try {
-    const headers: Record<string, string> = {
-      "content-type": "application/json",
-      "anthropic-version": "2023-06-01",
-      ...(provider.headers ?? {}),
-    };
-    if (provider.apiKey) headers["x-api-key"] = provider.apiKey;
+  const attemptOnce = async (maxTokens: number): Promise<ProbeExecution> => {
+    const startedAt = Date.now();
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const headers: Record<string, string> = {
+        "content-type": "application/json",
+        "anthropic-version": "2023-06-01",
+        // Required for direct browser calls (the GUI is a browser app);
+        // ignored by server-side requests.
+        "anthropic-dangerous-direct-browser-access": "true",
+        ...(provider.headers ?? {}),
+      };
+      if (provider.apiKey) headers["x-api-key"] = provider.apiKey;
 
-    const response = await doFetch(buildAnthropicMessagesUrl(provider.baseUrl), {
-      method: "POST",
-      headers,
-      body: JSON.stringify({
-        model: provider.model,
-        max_tokens: probe.maxTokens,
+      const response = await doFetch(buildAnthropicMessagesUrl(provider.baseUrl), {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          model: provider.model,
+          max_tokens: maxTokens,
+          temperature,
+          ...(topP === undefined ? {} : { top_p: topP }),
+          messages: [{ role: "user", content: probe.prompt }],
+        }),
+        signal: controller.signal,
+      });
+      const latencyMs = Date.now() - startedAt;
+
+      if (!response.ok) {
+        const bodyText = await response.text().catch(() => "");
+        return {
+          probeId: probe.id,
+          category: probe.category,
+          providerId: provider.id,
+          ok: false,
+          content: "",
+          latencyMs,
+          metadata: collectSafeHeaders(response),
+          temperature,
+          topP,
+          error: classifyHttpError(response.status, bodyText),
+        };
+      }
+
+      const data = (await response.json()) as unknown;
+      const root = data as Record<string, unknown>;
+      const usage = root.usage as Record<string, unknown> | undefined;
+      const number = (value: unknown) => (typeof value === "number" ? value : undefined);
+      const promptTokens = number(usage?.input_tokens);
+      const completionTokens = number(usage?.output_tokens);
+      const extracted = extractMessage(data);
+      return {
+        probeId: probe.id,
+        category: probe.category,
+        providerId: provider.id,
+        ok: true,
+        content: extracted.content,
+        reasoningContent: extracted.reasoningContent,
+        responseId: typeof root.id === "string" ? root.id : undefined,
+        latencyMs,
+        rawModel: typeof root.model === "string" ? root.model : undefined,
+        finishReason: typeof root.stop_reason === "string" ? root.stop_reason : undefined,
+        metadata: collectSafeHeaders(response),
         temperature,
-        ...(topP === undefined ? {} : { top_p: topP }),
-        messages: [{ role: "user", content: probe.prompt }],
-      }),
-      signal: controller.signal,
-    });
-    const latencyMs = Date.now() - startedAt;
-
-    if (!response.ok) {
-      const bodyText = await response.text().catch(() => "");
+        topP,
+        usage: {
+          promptTokens,
+          completionTokens,
+          totalTokens:
+            promptTokens !== undefined && completionTokens !== undefined
+              ? promptTokens + completionTokens
+              : undefined,
+        },
+      };
+    } catch (error) {
       return {
         probeId: probe.id,
         category: probe.category,
         providerId: provider.id,
         ok: false,
         content: "",
-        latencyMs,
-        metadata: collectSafeHeaders(response),
+        latencyMs: Date.now() - startedAt,
         temperature,
         topP,
-        error: classifyHttpError(response.status, bodyText),
+        error: classifyThrownError(error, timeoutMs),
+      };
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  const first = await attemptOnce(probe.maxTokens);
+  // Thinking blocks can exhaust a small max_tokens budget before any final
+  // text is produced (same failure mode the OpenAI-compatible adapter
+  // already retries). Retry once with a larger budget and keep the first
+  // reasoning trace if the retry returns none.
+  if (first.ok && !first.content.trim() && first.finishReason === "max_tokens") {
+    const retryMaxTokens = Math.min(4096, Math.max(probe.maxTokens * 4, 1024));
+    if (retryMaxTokens > probe.maxTokens) {
+      const retry = await attemptOnce(retryMaxTokens);
+      return {
+        ...retry,
+        content: retry.content || first.content,
+        reasoningContent: retry.reasoningContent ?? first.reasoningContent,
+        latencyMs: Date.now() - overallStartedAt,
       };
     }
-
-    const data = (await response.json()) as unknown;
-    const root = data as Record<string, unknown>;
-    const usage = root.usage as Record<string, unknown> | undefined;
-    const number = (value: unknown) => (typeof value === "number" ? value : undefined);
-    const promptTokens = number(usage?.input_tokens);
-    const completionTokens = number(usage?.output_tokens);
-    const extracted = extractMessage(data);
-    return {
-      probeId: probe.id,
-      category: probe.category,
-      providerId: provider.id,
-      ok: true,
-      content: extracted.content,
-      reasoningContent: extracted.reasoningContent,
-      responseId: typeof root.id === "string" ? root.id : undefined,
-      latencyMs,
-      rawModel: typeof root.model === "string" ? root.model : undefined,
-      finishReason: typeof root.stop_reason === "string" ? root.stop_reason : undefined,
-      metadata: collectSafeHeaders(response),
-      temperature,
-      topP,
-      usage: {
-        promptTokens,
-        completionTokens,
-        totalTokens:
-          promptTokens !== undefined && completionTokens !== undefined
-            ? promptTokens + completionTokens
-            : undefined,
-      },
-    };
-  } catch (error) {
-    return {
-      probeId: probe.id,
-      category: probe.category,
-      providerId: provider.id,
-      ok: false,
-      content: "",
-      latencyMs: Date.now() - startedAt,
-      temperature,
-      topP,
-      error: classifyThrownError(error, timeoutMs),
-    };
-  } finally {
-    clearTimeout(timer);
   }
+  return first;
 }

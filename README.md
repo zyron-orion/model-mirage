@@ -1,22 +1,39 @@
 # ModelMirage
 
-**Is your API provider really serving the model it claims?**
+![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)
+![Node: 20+](https://img.shields.io/badge/node-20%2B-green?style=flat-square)
+![Protocol: OpenAI / Anthropic / Gemini](https://img.shields.io/badge/protocol-OpenAI%20%7C%20Anthropic%20%7C%20Gemini-3FE39A?style=flat-square)
+![Privacy: local-first, BYOK](https://img.shields.io/badge/local--first-BYOK-3FE39A?style=flat-square)
 
-ModelMirage is a local-first, BYOK fingerprinting tool for LLM provider endpoints. You give it a target provider's base URL, API key, and claimed model name. It sends a small suite of synthetic probes, records the behavioral and operational signals locally, and estimates which model family is most likely behind the endpoint.
+ModelMirage is a local-first, BYOK fingerprinting tool for LLM endpoints. It checks whether an endpoint behaves like the model it claims to serve. You give it the provider's base URL, an API key, and the claimed model name. It sends a small suite of synthetic probes, records the behavioral and operational signals, and estimates which model family is most likely behind the endpoint.
 
-There is no ModelMirage server, account, telemetry, or maintainer-owned provider key. The app runs on your machine, talks only to the endpoint you choose, and keeps scoring and reports local.
+There is no ModelMirage server, account, telemetry, or maintainer-owned provider key. The app talks only to the endpoint you choose, and scoring and reports stay on your machine.
 
 > ModelMirage estimates likely families from behavior. It does not prove an exact model or version.
 
 ## Status
 
-v0.1.0 project starter: TypeScript core, OpenAI-compatible client, deterministic quick/full probe suites, sequential fallback for normal requests, Markdown/JSON reports, a local mock provider for demos without a real API key, and a neon diagnostic GUI prototype in `ui/`.
+v0.1.0 is a TypeScript core with OpenAI-compatible, native Anthropic, and native Gemini adapters behind one probe contract. It includes deterministic quick and full probe suites, a bounded stress suite, sequential fallback for normal requests (never inside fingerprint runs), Markdown/JSON/CSV/PDF reports, a local mock provider for development without an API key, and a Persian/English diagnostic GUI in `ui/`.
 
-Planned next: package the same frontend as a Tauri desktop app, OS credential-store integration, native Anthropic/Gemini adapters, and maintained multi-family reference profiles.
+Phase 4 adds an analytical layer on top of every assessment: versioned behavioral DNA with descriptive comparison, lineage/proximity clustering, 8-engine consensus with conflict reporting, hidden-routing analysis, explainable verification records, differential comparison, open-set unknown-model handling, adaptive benchmark planning, and a scientific-metrics library. Scores remain uncalibrated experimental similarities until a labeled dataset is validated. See `docs/PHASE4.md`.
+
+Planned next: package the same frontend as a Tauri desktop app, OS credential-store integration, a labeled reference dataset with proper held-out calibration, scheduled drift monitoring, and maintained multi-family reference profiles.
+
+## Screenshots
+
+The GUI is Persian by default with a mirrored RTL layout, and switches to English from the header.
+
+| Dashboard after a run | Results overview |
+| --- | --- |
+| ![Dashboard after a run](docs/screenshots/dashboard-after-run.png) | ![Results overview](docs/screenshots/results.png) |
+
+| Providers | Updates |
+| --- | --- |
+| ![Providers](docs/screenshots/providers.png) | ![Updates](docs/screenshots/updates.png) |
 
 ## Why this exists
 
-Resold and routed LLM APIs make a simple trust problem:
+Resold and routed LLM APIs create a trust problem:
 
 - A provider advertises a frontier model.
 - The endpoint may route to a cheaper sibling, a distilled variant, or a different family.
@@ -32,7 +49,7 @@ OpenAI-compatible chat completions:
 POST {baseUrl}/v1/chat/completions
 ```
 
-This covers many hosted providers, aggregators, Chinese provider endpoints offered in OpenAI-compatible mode, and local runtimes such as Ollama or LM Studio. Native Anthropic and Gemini protocol adapters are roadmap items.
+This covers many hosted providers, aggregators, Chinese provider endpoints offered in OpenAI-compatible mode, and local runtimes such as Ollama or LM Studio. Native Anthropic Messages and Google Gemini `generateContent` protocol adapters are also implemented behind the same probe contract.
 
 Families recognized by claimed-model inference include OpenAI GPT, Anthropic Claude, Google Gemini, Alibaba Qwen, DeepSeek, Moonshot Kimi, Zhipu GLM, Meta Llama, Mistral, Cohere, xAI Grok, Amazon Nova, and unknown/other. Behavioral family scoring will expand as reference profiles are added.
 
@@ -67,13 +84,15 @@ With the mock provider running, start the Vite UI in another terminal:
 npm run dev:ui
 ```
 
-Open `http://127.0.0.1:5173/`. The default target is the local mock at `http://127.0.0.1:8787/v1` with claimed model `gpt-5`, so the full flow can be tried without a real API key.
+Open `http://127.0.0.1:5173/`. The form starts with one blank target provider: enter the base URL and claimed model of the endpoint you want to audit (for local testing you may point it at the mock provider above). The Providers page also has a known-provider preset picker (OpenAI, Anthropic, Gemini, OpenRouter, DeepSeek, Qwen, Kimi, GLM, Mistral, xAI, Cohere, Groq, Together, Fireworks, SiliconFlow, Perplexity, Hugging Face, DeepInfra, Cerebras, SambaNova) that pre-fills the label, base URL, and protocol from `src/reference/providerPresets.ts`. Presets never carry an API key or a claimed model; you enter both.
 
-The GUI can add, reorder, and remove OpenAI-compatible providers; test connections; run quick or full fingerprint suites per provider; test fallback routing separately; compare family probabilities; inspect evidence and raw probe answers; and export Markdown or copy JSON. It defaults to Persian with the bundled Shabnam font and an RTL layout, and can switch to English from the header. In this browser prototype, API keys stay in tab memory and are sent only to the Base URL entered by the user. The planned desktop build will move key storage to the operating-system credential store. See `DESIGN.md` for the visual direction.
+The GUI can add, reorder, and remove OpenAI-compatible providers, test connections, and run quick or full fingerprint suites per provider. Fallback routing has its own test, separate from a fingerprint run. Results show family similarity, evidence, raw probe answers, and a provider comparison. Exports are Markdown, CSV, and PDF, and the JSON report can be copied to the clipboard.
+
+It defaults to Persian with the bundled Shabnam font and an RTL layout, and switches to English from the header. Endpoint configuration (base URL, model id, label, protocol) is saved in this browser's `localStorage` so a reload does not wipe the target; API keys are never written to storage and must be re-entered after a reload. Run results stay in memory for the session, with a compact snapshot kept for drift comparison. The planned desktop build will move key storage to the operating-system credential store. See `DESIGN.md` for the visual direction.
 
 ### Updates
 
-The GUI includes a one-click manual update check in the header and Updates panel. End users do not enter a repository: the official `owner/model-mirage` slug is built into the app through `GITHUB_REPOSITORY` in `src/version.ts` or the `VITE_MODEL_MIRAGE_REPOSITORY` build environment variable. The placeholder must be replaced once with the real slug before a public release. On click, the browser requests only `https://api.github.com/repos/{owner}/{repo}/releases/latest`; no check runs automatically on startup. If a newer release exists, the panel shows the current and latest versions and links to the matching release asset when available, plus the release page. For a packaged desktop build, this can later be replaced by signed in-app updates that download and install without opening the browser.
+The GUI includes a one-click manual update check in the header and Updates panel. End users do not enter a repository: the official `zyron-orion/model-mirage` slug is built into the app through `GITHUB_REPOSITORY` in `src/version.ts` and can be overridden at build time with `VITE_MODEL_MIRAGE_REPOSITORY`. On click, the browser requests only `https://api.github.com/repos/zyron-orion/model-mirage/releases/latest`; no check runs automatically on startup. If a newer release exists, the panel shows the current and latest versions and links to the matching release asset when available, plus the release page. For a packaged desktop build, this can later be replaced by signed in-app updates that download and install without opening the browser.
 
 ## Inspect a real or local endpoint
 
@@ -130,7 +149,7 @@ node dist/src/cli.js inspect --config providers.local.json --full --json
 
 ## Fingerprint mode vs fallback mode
 
-ModelMirage deliberately separates two behaviors:
+ModelMirage separates two behaviors:
 
 - **Fingerprint mode:** tests each provider separately. Fallback is disabled so evidence cannot leak from one provider into another provider's score.
 - **Fallback mode (core API):** tries providers sequentially and falls back on quota, rate-limit, billing, server, timeout, or network errors. Every attempt records which provider answered.
@@ -140,13 +159,13 @@ ModelMirage deliberately separates two behaviors:
 Reports include:
 
 - claimed family inferred from the model name,
-- ranked likely families with probabilities,
+- ranked likely families with similarity scores,
 - verdict (`consistent`, `mixed`, `inconsistent`, or `inconclusive`),
 - confidence,
 - evidence snippets,
 - per-probe latency, raw model field, status, and answer preview.
 
-The percentage is a transparent heuristic estimate, not proof.
+The percentage is a heuristic estimate, not proof.
 
 ## Security model
 
@@ -157,7 +176,7 @@ The percentage is a transparent heuristic estimate, not proof.
 - Common secret patterns are redacted from errors and reports.
 - Only enter a key for an endpoint you trust. A malicious base URL can receive whatever key you give it.
 
-See `SECURITY.md` and `docs/ARCHITECTURE.md`.
+See `SECURITY.md` and `docs/ARCHITECTURE.md`. For maintainers, see `docs/RELEASING.md`.
 
 ## Development
 
@@ -172,10 +191,9 @@ npm run build
 
 - Package the Vite GUI as a Tauri desktop app with provider management, progress, comparisons, and fallback logs.
 - OS credential-store key storage.
-- Native Anthropic and Gemini adapters.
-- Maintained reference fingerprints for US, Chinese, and open-weight model families.
-- Repeat-run consistency and drift reports.
-- HTML/PDF report export.
+- Collected, labeled reference fingerprints for US, Chinese, and open-weight model families, with held-out calibration.
+- Scheduled drift monitoring on stored endpoints.
+- Persistent evidence/run database beyond per-run local files.
 
 ## License
 

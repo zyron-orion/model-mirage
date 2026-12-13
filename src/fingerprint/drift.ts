@@ -9,9 +9,9 @@ export interface RunSnapshot {
   status: ProviderAssessment["status"];
   topFamily: string;
   evidenceQuality: number;
-  behavioralSimilarity: number;
-  capabilitySimilarity: number;
-  metadataConsistency: number;
+  behavioralSimilarity: number | null;
+  capabilitySimilarity: number | null;
+  metadataConsistency: number | null;
   averageLatencyMs: number | null;
   totalTokens: number | null;
   successfulProbes: number;
@@ -68,7 +68,11 @@ export function compareSnapshots(previous: RunSnapshot, current: RunSnapshot): D
       detail: `Evidence quality changed from ${previous.evidenceQuality} to ${current.evidenceQuality}.`,
     });
   }
-  if (Math.abs(current.capabilitySimilarity - previous.capabilitySimilarity) >= 25) {
+  if (
+    previous.capabilitySimilarity !== null &&
+    current.capabilitySimilarity !== null &&
+    Math.abs(current.capabilitySimilarity - previous.capabilitySimilarity) >= 25
+  ) {
     alerts.push({
       kind: "capability-change",
       detail: `Capability similarity changed from ${previous.capabilitySimilarity} to ${current.capabilitySimilarity}.`,

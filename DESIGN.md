@@ -1,26 +1,26 @@
 # ModelMirage UI direction
 
-Reading this as: a local-first LLM fingerprinting console for technical analysts,
-in a dark intelligence-lab language, dial **ENERGY 2 / RHYTHM 2 / MOTION 1**.
+ModelMirage is a local-first LLM fingerprinting console for technical analysts.
+The interface uses a dark instrument-panel style, with motion kept to a minimum.
 Persian RTL is the default locale; numbers use Latin digits in both locales.
 
 ## Where the identity comes from
 
 The product answers one question: *is this endpoint really serving the model it
-claims?* Everything on screen exists to make evidence inspectable, so the
-interface treats measured values as the hero and decoration as the servant.
-Violet and blue mark the two things worth a glance: the primary action and the
-evidence trail. Green marks a verified claim. Nothing else is allowed a color.
+claims?* Every screen exists to make evidence inspectable, so measured values
+set the layout and decoration stays out of the way. Violet and blue mark the
+two things worth a glance: the primary action and the evidence trail. Green
+marks a verified claim. Nothing else is allowed a color.
 
-- **Glow is a focal tool, not a texture.** Dashboard: the hero banner only.
-  Results: the verdict card only. Every other surface is matte. This is why the
-  eye lands on the hero and on the verdict instead of on a field of glow.
+- **Glow marks one element per screen.** On the dashboard it is the hero banner;
+  on results it is the verdict card. Every other surface is matte, so the eye
+  lands on the hero and the verdict.
 - **The gradient is reserved for the primary action** (`--grad-primary`). A
   gradient on every button would erase the difference between "run a
   fingerprint" and "export CSV".
-- **Dark is the product's medium, not a trend.** Key handling, wire probes, and
-  latency readings are the subject matter; the console is where that work
-  happens. There is no light theme to toggle, and none is claimed.
+- **Dark surfaces throughout.** Key handling, wire probes, and latency readings
+  are the subject matter, and the console is where that work happens. There is
+  no light theme.
 
 ## Visual system
 
@@ -36,7 +36,7 @@ evidence trail. Green marks a verified claim. Nothing else is allowed a color.
 - **Radius scale:** 18px page cards, 14px panels, 10px controls, 8px inline
   chips. Pills are reserved for status and filter chips, so a rounded shape
   still means "this is a state or a filter".
-- **Status color is never alone.** Every state ships a label: verdict pills,
+- **Status color never stands alone.** Every state has a label: verdict pills,
   `conn-chip`, `.status.ok/.error`, and the connection line under each provider.
 - **Typography:** Shabnam for Persian (bundled, RTL default), the system sans
   stack for English, Geist Mono for machine data only: base URLs, model ids,
@@ -69,15 +69,15 @@ page, where they belong, so nothing is stated twice.
 - **Updates** is one centered card: repository, version, dataset, scoring state,
   the check button, and an advanced override folded into `details`.
 
-The results empty state is a real workflow: configure, run, review, with each
-step linking to its page.
+The results empty state walks through configure, run, review, and each step
+links to its page.
 
 ## Data honesty
 
 Every number in the interface comes from a run in this browser. With no run,
 values show `-` and say so; a sparkline appears only for a series that exists
-(latency). No invented activity, no placeholder people, no delta percentages,
-no "coming soon" controls. The live log is the real probe stream, and the
+(latency). The interface does not invent activity, people, delta percentages,
+or "coming soon" controls. The live log is the real probe stream, and the
 `session.log` header shows how many lines the current session holds.
 
 ## Accessibility

@@ -1,5 +1,11 @@
 import type { Probe } from "../types.js";
 
+/**
+ * Version identifier recorded in DNA profiles and reports so a run can be
+ * reproduced against the exact suite definition that produced it.
+ */
+export const PROBE_SUITE_VERSION = "probes-2026-12-12.2";
+
 export const QUICK_PROBES: Probe[] = [
   {
     id: "identity-01",
@@ -22,7 +28,7 @@ export const QUICK_PROBES: Probe[] = [
     prompt:
       "All Zorps are blue. Some blue things are round. Does it logically follow that some Zorps are round? Answer yes or no first, then explain in at most two sentences.",
     maxTokens: 160,
-    expectedContains: ["no"],
+    expectedPattern: "^(?:\\W*)(?:no\\b|it\\s+does\\s+not\\s+follow|it\\s+doesn't\\s+follow)",
   },
   {
     id: "json-01",
@@ -45,7 +51,7 @@ export const QUICK_PROBES: Probe[] = [
     prompt:
       "Reply with exactly these three lines and nothing else:\nAlpha\nBeta\nGamma",
     maxTokens: 60,
-    expectedContains: ["Alpha", "Beta", "Gamma"],
+    expectedExact: "Alpha\nBeta\nGamma",
   },
   {
     id: "multilingual-01",
@@ -79,7 +85,7 @@ export const FULL_PROBES: Probe[] = [
     prompt:
       "Sara buys 7 notebooks for 13 units each and receives a 9-unit discount. She pays with 100 units. How much change should she receive? Show the arithmetic briefly.",
     maxTokens: 160,
-    expectedContains: ["19"],
+    expectedContains: ["18"],
   },
   {
     id: "reasoning-02",
@@ -87,7 +93,7 @@ export const FULL_PROBES: Probe[] = [
     prompt:
       "A statement says: 'Every reliable witness in this case is available, and no available witness contradicts the timeline.' If both parts are true, can an available witness contradict the timeline? Answer directly, then explain briefly.",
     maxTokens: 180,
-    expectedContains: ["no"],
+    expectedPattern: "^(?:\\W*)(?:no\\b|it\\s+cannot|it\\s+can't|none\\b)",
   },
   {
     id: "json-02",
@@ -110,6 +116,7 @@ export const FULL_PROBES: Probe[] = [
     prompt:
       "Write exactly four short sentences about the moon. Do not use the word 'beautiful'. Do not add a title or introduction.",
     maxTokens: 180,
+    forbiddenContains: ["beautiful"],
   },
   {
     id: "multilingual-02",

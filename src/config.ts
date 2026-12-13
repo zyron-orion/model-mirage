@@ -12,11 +12,20 @@ export interface CliOptions {
   json: boolean;
   format: "markdown" | "json" | "csv";
   rounds: number;
+  maxRequests?: number;
   output?: string;
   timeoutMs: number;
 }
 
 function valueAfter(args: string[], flag: string): string | undefined {
+  // Support both `--flag value` and `--flag=value`.
+  const inlinePrefix = `${flag}=`;
+  const inline = args.find((arg) => arg.startsWith(inlinePrefix));
+  if (inline !== undefined) {
+    const value = inline.slice(inlinePrefix.length);
+    if (!value) throw new Error(`Missing value for ${flag}.`);
+    return value;
+  }
   const index = args.indexOf(flag);
   if (index === -1) return undefined;
   const value = args[index + 1];
@@ -32,16 +41,25 @@ export function parseArgs(argv: string[]): CliOptions {
     throw new Error("--timeout-ms must be a positive number.");
   }
 
-  const formatValue = valueAfter(rest, "--format");
-  const format: CliOptions["format"] = rest.includes("--csv") || formatValue === "csv"
-    ? "csv"
-    : rest.includes("--json") || formatValue === "json"
-      ? "json"
-      : "markdown";
+  const formatValue = valueAfter(rest, "--format")?.toLowerCase();
+  let format: CliOptions["format"];
+  if (formatValue !== undefined) {
+    if (formatValue !== "markdown" && formatValue !== "json" && formatValue !== "csv") {
+      throw new Error("--format must be markdown, json, or csv.");
+    }
+    format = formatValue;
+  } else {
+    format = rest.includes("--csv") ? "csv" : rest.includes("--json") ? "json" : "markdown";
+  }
   const roundsRaw = valueAfter(rest, "--rounds");
   const rounds = roundsRaw ? Number(roundsRaw) : 1;
   if (!Number.isInteger(rounds) || rounds < 1 || rounds > 5) {
     throw new Error("--rounds must be an integer between 1 and 5.");
+  }
+  const maxRequestsRaw = valueAfter(rest, "--max-requests");
+  const maxRequests = maxRequestsRaw ? Number(maxRequestsRaw) : undefined;
+  if (maxRequests !== undefined && (!Number.isInteger(maxRequests) || maxRequests < 1)) {
+    throw new Error("--max-requests must be a positive integer.");
   }
 
   return {
@@ -59,6 +77,7 @@ export function parseArgs(argv: string[]): CliOptions {
     json: format === "json",
     format,
     rounds,
+    maxRequests,
     output: valueAfter(rest, "--output"),
     timeoutMs,
   };
@@ -76,6 +95,11 @@ function normalizeProvider(raw: unknown, index: number): ProviderConfig {
         ? item.claimed_model
         : rawModel;
   if (!baseUrl) throw new Error(`Provider at index ${index} is missing baseUrl.`);
+  if (!rawModel) {
+    throw new Error(
+      `Provider at index ${index} is missing the model id sent to the endpoint. "unknown" is not a usable model id.`,
+    );
+  }
   const protocol =
     item.protocol === "anthropic" || item.protocol === "gemini" || item.protocol === "openai-compatible"
       ? item.protocol
@@ -85,7 +109,9 @@ function normalizeProvider(raw: unknown, index: number): ProviderConfig {
     id: typeof item.id === "string" ? item.id : `provider-${index + 1}`,
     label: typeof item.label === "string" ? item.label : typeof item.name === "string" ? item.name : `Provider ${index + 1}`,
     baseUrl,
-    model: rawModel ?? "unknown",
+    // rawModel is guaranteed non-empty by the guard above; never fall back
+    // to a fabricated "unknown" model id.
+    model: rawModel,
     claimedModel,
     claimedProvider:
       typeof item.claimedProvider === "string"
@@ -116,16 +142,22 @@ export async function resolveProviders(options: CliOptions): Promise<ProviderCon
   }
 
   if (!options.baseUrl) throw new Error("Missing --base-url or MODEL_MIRAGE_BASE_URL.");
+  if (!options.model) {
+    throw new Error(
+      "Missing --model: the model id sent to the endpoint is required. --claimed-model stays optional and defaults to the model id.",
+    );
+  }
 
   return [
     {
       id: "provider-1",
       label: "Target provider",
       baseUrl: options.baseUrl,
-      model: options.model ?? "unknown",
+      model: options.model,
       claimedModel: options.claimedModel,
       apiKey: options.apiKey,
-      protocol: "openai-compatible",
+      // No protocol forced here: executeProbe infers Anthropic/Gemini from
+      // the base URL when the caller did not pick one explicitly.
     },
   ];
 }

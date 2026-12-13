@@ -4,7 +4,13 @@ import { redactSecrets } from "./providers/errors.js";
 import { APP_VERSION } from "./version.js";
 
 function escapeCell(text: string): string {
-  return redactSecrets(text).replace(/\|/g, "\\|").replace(/\s+/g, " ").trim();
+  return redactSecrets(text)
+    .replace(/\|/g, "\\|")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function preview(text: string, maxLength = 180): string {
@@ -14,7 +20,11 @@ function preview(text: string, maxLength = 180): string {
 
 function csvCell(value: unknown): string {
   const text = redactSecrets(String(value ?? "")).replace(/\s+/g, " ").trim();
-  return `"${text.replace(/"/g, '""')}"`;
+  // Spreadsheet applications execute cells that start with a formula marker.
+  // Provider-controlled text (answer previews, error messages) must not be able
+  // to inject a formula into an exported CSV.
+  const guarded = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+  return `"${guarded.replace(/"/g, '""')}"`;
 }
 
 export function renderMarkdownReport(assessments: ProviderAssessment[]): string {
@@ -46,9 +56,9 @@ export function renderMarkdownReport(assessments: ProviderAssessment[]): string 
       `| Exact model match | ${assessment.scores.exactModelMatch ?? "insufficient evidence"} |`,
       `| Provider match | ${assessment.scores.providerMatch ?? "insufficient evidence"} |`,
       `| Version match | ${assessment.scores.versionMatch ?? "insufficient evidence"} |`,
-      `| Behavioral similarity | ${assessment.scores.behavioralSimilarity} |`,
-      `| Capability similarity | ${assessment.scores.capabilitySimilarity} |`,
-      `| Metadata consistency | ${assessment.scores.metadataConsistency} |`,
+      `| Behavioral similarity | ${assessment.scores.behavioralSimilarity ?? "insufficient evidence"} |`,
+      `| Capability similarity | ${assessment.scores.capabilitySimilarity ?? "insufficient evidence"} |`,
+      `| Metadata consistency | ${assessment.scores.metadataConsistency ?? "insufficient evidence"} |`,
       `| Infrastructure similarity | ${assessment.scores.infrastructureSimilarity ?? "insufficient evidence"} |`,
       `| Evidence quality | ${assessment.scores.evidenceQuality} |`,
       "",
@@ -86,6 +96,84 @@ export function renderMarkdownReport(assessments: ProviderAssessment[]): string 
             .map((item) => `- **${item.category} · ${item.title}** (${item.reliability}): ${item.detail}`)
         : ["- No observations were recorded."]),
     );
+
+    if (assessment.dna) {
+      const dna = assessment.dna;
+      lines.push(
+        "",
+        "### Model DNA (behavioral profile)",
+        "",
+        `- DNA ID: \`${dna.dnaId}\` (${dna.dnaVersion}, suite ${dna.probeSuiteVersion}, dataset ${dna.referenceDatasetVersion})`,
+        `- Data quality: ${dna.dataQuality}; successful probes: ${dna.features.successfulProbes}/${dna.features.probeCount}`,
+        `- Self-identified families: ${dna.features.selfIdentifiedFamilies.join(", ") || "none observed"}`,
+        `- JSON validity: ${dna.features.jsonValidityRate ?? "insufficient evidence"}; instruction exactness: ${dna.features.instructionExactnessRate ?? "insufficient evidence"}`,
+        `- Identical repeat ratio: ${dna.features.identicalRepeatRatio ?? "insufficient evidence"} over ${dna.features.repeatedProbeGroups} repeated group(s)`,
+        `- Returned model values: ${dna.features.rawModelValues.join(", ") || "none reported"}`,
+        ...dna.limitations.map((item) => `- Limitation: ${item}`),
+      );
+    }
+
+    if (assessment.consensus) {
+      const consensus = assessment.consensus;
+      lines.push(
+        "",
+        "### Multi-engine consensus",
+        "",
+        `- Stance: **${consensus.stance}** (agreement: ${consensus.agreement}; supporting weight ${consensus.supportingWeight}, opposing weight ${consensus.opposingWeight})`,
+        `- ${consensus.summary}`,
+        ...consensus.engines.map(
+          (engine) => `- **${engine.engine}** (${engine.stance}, weight ${engine.weight}): ${engine.detail}`,
+        ),
+        ...consensus.conflicts.map((item) => `- Conflict: ${item}`),
+        ...consensus.correlatedAdjustments.map((item) => `- De-correlation: ${item}`),
+      );
+    }
+
+    if (assessment.routing) {
+      const routing = assessment.routing;
+      lines.push(
+        "",
+        "### Hidden routing analysis",
+        "",
+        `- Classification: **${routing.classification}**`,
+        `- ${routing.note}`,
+        ...(routing.findings.length
+          ? routing.findings.map((finding) => `- **${finding.kind}** (${finding.severity}): ${finding.detail}`)
+          : ["- No routing signal was observed in this run."]),
+      );
+    }
+
+    if (assessment.explanation) {
+      const explanation = assessment.explanation;
+      lines.push(
+        "",
+        "### Explanation",
+        "",
+        ...explanation.supportingEvidence.slice(0, 10).map((item) => `- Supporting: ${item}`),
+        ...explanation.opposingEvidence.slice(0, 10).map((item) => `- Opposing: ${item}`),
+        ...explanation.missingData.map((item) => `- Missing data: ${item}`),
+        ...explanation.configSensitiveFactors.map((item) => `- Config-sensitive factor: ${item}`),
+        ...explanation.cannotProve.map((item) => `- Cannot prove: ${item}`),
+      );
+    }
+
+    if (assessment.openSet) {
+      const openSet = assessment.openSet;
+      lines.push(
+        "",
+        "### Open-set (unknown model) analysis",
+        "",
+        `- Unknown outside claimed/reference families: **${openSet.isUnknown ? "yes" : "no"}**`,
+        `- ${openSet.reason}`,
+        ...openSet.nearestFamilies.map(
+          (item) =>
+            `- Nearest: ${familyLabel(item.family)} at ${item.similarityScore.toFixed(1)}% experimental similarity (${item.supportingEvidence} supporting, ${item.opposingEvidence} opposing evidence item(s))`,
+        ),
+        ...(openSet.registryCandidate
+          ? ["- Registry candidate recorded as pending manual review. No group name was invented."]
+          : []),
+      );
+    }
 
     lines.push(
       "",
@@ -138,6 +226,12 @@ export function renderCsvReport(assessments: ProviderAssessment[]): string {
     "error_kind",
     "error_message",
     "answer_preview",
+    "dna_id",
+    "dna_version",
+    "consensus_stance",
+    "consensus_agreement",
+    "routing_classification",
+    "open_set_unknown",
   ];
 
   const rows = [header.map(csvCell).join(",")];
@@ -155,9 +249,9 @@ export function renderCsvReport(assessments: ProviderAssessment[]): string {
       assessment.scores.exactModelMatch ?? "",
       assessment.scores.providerMatch ?? "",
       assessment.scores.versionMatch ?? "",
-      assessment.scores.behavioralSimilarity,
-      assessment.scores.capabilitySimilarity,
-      assessment.scores.metadataConsistency,
+      assessment.scores.behavioralSimilarity ?? "",
+      assessment.scores.capabilitySimilarity ?? "",
+      assessment.scores.metadataConsistency ?? "",
       assessment.scores.infrastructureSimilarity ?? "",
       assessment.scores.evidenceQuality,
     ];
@@ -178,6 +272,12 @@ export function renderCsvReport(assessments: ProviderAssessment[]): string {
           execution.error?.kind ?? "",
           execution.error?.message ?? "",
           preview(execution.content, 500),
+          assessment.dna?.dnaId ?? "",
+          assessment.dna?.dnaVersion ?? "",
+          assessment.consensus?.stance ?? "",
+          assessment.consensus?.agreement ?? "",
+          assessment.routing?.classification ?? "",
+          assessment.openSet ? String(assessment.openSet.isUnknown) : "",
         ]
           .map(csvCell)
           .join(","),

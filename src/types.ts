@@ -33,7 +33,20 @@ export interface Probe {
   category: ProbeCategory;
   prompt: string;
   maxTokens: number;
+  /**
+   * Markers that must all be present. Matching is boundary-aware: a numeric
+   * marker only matches a standalone number (so "19" does not match "1990")
+   * and a word marker only matches a standalone word (so "no" does not match
+   * "nothing"). Persian/Arabic-Indic digits and thousands separators are
+   * normalized before comparing.
+   */
   expectedContains?: string[];
+  /** Exact normalized answer (whitespace-collapsed, case-insensitive). Takes precedence over `expectedContains`. */
+  expectedExact?: string;
+  /** Regex source the whole answer must match (case-insensitive). Takes precedence over `expectedContains`. */
+  expectedPattern?: string;
+  /** Markers that must not appear; their presence fails the probe. */
+  forbiddenContains?: string[];
   temperature?: number;
   topP?: number;
 }
@@ -77,6 +90,9 @@ export interface ProbeExecution {
   usage?: TokenUsage;
   metadata?: Record<string, string>;
   expectedContains?: string[];
+  expectedExact?: string;
+  expectedPattern?: string;
+  forbiddenContains?: string[];
   round?: number;
   temperature?: number;
   topP?: number;
@@ -129,9 +145,12 @@ export interface ScoreBreakdown {
   exactModelMatch: number | null;
   providerMatch: number | null;
   versionMatch: number | null;
-  behavioralSimilarity: number;
-  capabilitySimilarity: number;
-  metadataConsistency: number;
+  /** Null when no successful probe ran; never a fabricated zero. */
+  behavioralSimilarity: number | null;
+  /** Null when no probe with an expected marker ran. */
+  capabilitySimilarity: number | null;
+  /** Null when the endpoint returned no model metadata at all. */
+  metadataConsistency: number | null;
   infrastructureSimilarity: number | null;
   evidenceQuality: number;
 }
@@ -169,6 +188,198 @@ export interface AntiSpoofFinding {
   probeId?: string;
 }
 
+/**
+ * Phase 4: versioned behavioral DNA extracted from one fingerprint run.
+ * A DNA profile is a descriptive feature record, not a cryptographic
+ * identity and not proof of model lineage.
+ */
+export interface DnaDistribution {
+  mean: number | null;
+  median: number | null;
+  min: number | null;
+  max: number | null;
+}
+
+export interface ModelDnaFeatures {
+  probeCount: number;
+  successfulProbes: number;
+  successRate: number | null;
+  categoryPassRates: Partial<Record<ProbeCategory, number | null>>;
+  jsonValidityRate: number | null;
+  instructionExactnessRate: number | null;
+  selfIdentifiedFamilies: FamilyId[];
+  responseLengthChars: DnaDistribution;
+  latencyMs: DnaDistribution;
+  averageTotalTokens: number | null;
+  tokenUsageSamples: number;
+  repeatedProbeGroups: number;
+  identicalRepeatRatio: number | null;
+  rawModelValues: string[];
+  rawModelConsistency: number | null;
+  finishReasons: string[];
+}
+
+export interface ModelDna {
+  dnaId: string;
+  dnaVersion: string;
+  claimedModel: string;
+  claimedFamily: FamilyId;
+  providerId: string;
+  providerLabel: string;
+  baseUrlHost: string;
+  protocol: ProviderProtocol;
+  testedAt: string;
+  testConfig: {
+    probeIds: string[];
+    rounds: number;
+    temperatures: number[];
+  };
+  probeSuiteVersion: string;
+  referenceDatasetVersion: string;
+  features: ModelDnaFeatures;
+  dataQuality: "none" | "low" | "medium" | "high";
+  limitations: string[];
+}
+
+export interface DnaFeatureDifference {
+  feature: string;
+  first: number;
+  second: number;
+  delta: number;
+}
+
+export interface DnaComparison {
+  firstDnaId: string;
+  secondDnaId: string;
+  /** Descriptive behavioral distance in [0, 1] over comparable features. Not an identity probability. */
+  behavioralDistance: number | null;
+  /** `1 - distance`, also in [0, 1]. Not a percentage and not a probability. */
+  behavioralSimilarity: number | null;
+  comparableFeatures: number;
+  classification: "very-close" | "close" | "moderate" | "different" | "insufficient-evidence";
+  differences: DnaFeatureDifference[];
+  note: string;
+}
+
+export interface LineageEdge {
+  firstDnaId: string;
+  secondDnaId: string;
+  behavioralDistance: number | null;
+  behavioralSimilarity: number | null;
+  comparableFeatures: number;
+  evidence: string[];
+  confidence: "experimental-descriptive";
+  note: string;
+}
+
+export interface LineageGraph {
+  dnaIds: string[];
+  edges: LineageEdge[];
+  clusters: string[][];
+  note: string;
+}
+
+export type EngineStance = "support" | "oppose" | "neutral";
+
+export interface EngineVerdict {
+  engine: string;
+  stance: EngineStance;
+  detail: string;
+  evidenceRefs: string[];
+  /** Relative influence weight (1-3), derived from data coverage. Not a probability. */
+  weight: number;
+  weightReason: string;
+}
+
+export interface ConsensusResult {
+  engines: EngineVerdict[];
+  supportingWeight: number;
+  opposingWeight: number;
+  agreement: "strong-agreement" | "agreement" | "mixed" | "conflict" | "insufficient-evidence";
+  stance: "supports-claim" | "contradicts-claim" | "inconclusive";
+  conflicts: string[];
+  correlatedAdjustments: string[];
+  summary: string;
+}
+
+export type RoutingClassification =
+  | "consistent-behavior"
+  | "behavioral-variation"
+  | "possible-routing-change"
+  | "possible-model-substitution"
+  | "insufficient-evidence";
+
+export interface RoutingFinding {
+  kind: string;
+  detail: string;
+  severity: Reliability;
+}
+
+export interface RoutingAnalysis {
+  classification: RoutingClassification;
+  findings: RoutingFinding[];
+  successfulProbes: number;
+  note: string;
+}
+
+export interface InfluentialProbe {
+  probeId: string;
+  mentions: number;
+}
+
+export interface VerificationExplanation {
+  supportingEvidence: string[];
+  opposingEvidence: string[];
+  influentialProbes: InfluentialProbe[];
+  failedProbes: string[];
+  missingData: string[];
+  configSensitiveFactors: string[];
+  evidenceQuality: number;
+  cannotProve: string[];
+}
+
+export interface DifferentialProbeComparison {
+  baseProbeId: string;
+  okFirst: boolean;
+  okSecond: boolean;
+  expectedFirst: boolean | null;
+  expectedSecond: boolean | null;
+  contentSimilarity: number | null;
+  temperatureFirst: number | null;
+  temperatureSecond: number | null;
+  settingsDiffer: boolean;
+}
+
+export interface DifferentialComparison {
+  firstVerificationId: string;
+  secondVerificationId: string;
+  sharedProbes: number;
+  sameOutcomeRate: number | null;
+  averageContentSimilarity: number | null;
+  probes: DifferentialProbeComparison[];
+  configDifferences: string[];
+  unexplainedDifferences: string[];
+  note: string;
+}
+
+export interface OpenSetResult {
+  isUnknown: boolean;
+  reason: string;
+  nearestFamilies: Array<{
+    family: FamilyId;
+    similarityScore: number;
+    supportingEvidence: number;
+    opposingEvidence: number;
+  }>;
+  candidateGroupLabel: null;
+  manualReviewRequired: boolean;
+  registryCandidate: {
+    status: "pending-manual-review";
+    signals: string[];
+  } | null;
+  note: string;
+}
+
 export interface ProviderAssessment {
   verificationId: string;
   providerId: string;
@@ -190,6 +401,12 @@ export interface ProviderAssessment {
   referenceDatasetVersion: string;
   calibration: "uncalibrated-experimental";
   executions: ProbeExecution[];
+  /** Phase 4 engines. Optional so older serialized assessments remain readable. */
+  dna?: ModelDna;
+  consensus?: ConsensusResult;
+  routing?: RoutingAnalysis;
+  explanation?: VerificationExplanation;
+  openSet?: OpenSetResult;
 }
 
 export interface FallbackAttempt {

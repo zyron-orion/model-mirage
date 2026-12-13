@@ -5,9 +5,19 @@ import { executeProbe } from "../src/providers/executeProbe";
 import { executeWithFallback } from "../src/providers/router";
 import { renderCsvReport, renderMarkdownReport } from "../src/report";
 import { buildAdaptiveSuite } from "../src/fingerprint/adaptive";
-import { compareSnapshots, createSnapshot, type RunSnapshot } from "../src/fingerprint/drift";
+import { compareSnapshots, createSnapshot, type DriftAlert, type RunSnapshot } from "../src/fingerprint/drift";
 import { REFERENCE_DATASET_VERSION } from "../src/reference/profiles";
-import { downloadPdfReport } from "./pdfReport";
+import { PROVIDER_PRESETS, cloudProviderPresets, getProviderPreset } from "../src/reference/providerPresets";
+import { engineLabel, localizeEngineText } from "./engineText";
+import { Dashboard } from "./Dashboard";
+import { BrandMarkM } from "./components/Visuals";
+import { PageHero, PageStat } from "./components/PageParts";
+import { ProviderOrbitVisual, RadarScanVisual, ResultEmptyVisual, ShieldFingerprintVisual, UpdateOrbitVisual } from "./components/PageVisuals";
+import {
+  ActivityPulseIcon, BellIcon, CloseIcon, CompareIcon, CpuChipIcon, DnaIcon, FileTextBoxIcon,
+  FolderIcon, HistoryClockIcon, HomeIcon, MenuIcon, PlaySolidIcon, RadarIcon, SearchIcon, SearchScanIcon,
+  ServerStackIcon, SettingsGearIcon, ShieldAlertIcon, ShieldCheckIcon, UnknownCircleIcon,
+} from "./components/Icons";
 import { APP_VERSION, GITHUB_REPOSITORY, GITHUB_REPOSITORY_PLACEHOLDER } from "../src/version";
 import { checkForUpdates, resolveConfiguredRepository, type UpdateInfo } from "../src/updates/github";
 import type {
@@ -48,7 +58,8 @@ const STRINGS = {
     providersTitle: "Providers",
     providersIntro:
       "Enter the endpoint you want to audit. Your key stays in this tab and is sent only to that endpoint.",
-    add: "Add",
+    add: "Add provider",
+    presetTitle: "Select a provider",
     primaryTarget: "Primary target",
     comparisonFallback: "Comparison / fallback",
     order: "Order",
@@ -84,15 +95,15 @@ const STRINGS = {
     fallbackLogLabel: "Fallback attempts",
     resultsTitle: "Fingerprint results",
     resultsIntro:
-      "Probabilities are evidence-weighted estimates, not proof of an exact model version.",
+      "Percentages are uncalibrated experimental similarities based on evidence, not proof of an exact model version.",
     exportMarkdown: "Export Markdown",
     copyJson: "Copy JSON",
     checkSettings: "Check the provider settings.",
-    noResultsKicker: "Start with the local mock",
+    noResultsKicker: "Configure a provider",
     noResultsTitle: "No results yet",
-    noResultsBefore: "Run the mock provider with",
+    noResultsBefore: "Open Providers, enter the endpoint and claimed model you want to audit",
     noResultsAfter:
-      ", keep the default target, then start the fingerprint. For a cloud endpoint, the probes go only to the Base URL you entered.",
+      ", then run the fingerprint. The probes go only to the Base URL you entered.",
     inspectorTitle: "Session inspector",
     sessionStatus: "Session status",
     recentRuns: "Recent runs",
@@ -100,11 +111,10 @@ const STRINGS = {
     securityTitle: "Local security model",
     securityBody:
       "No account or telemetry. API keys stay in this tab and go only to the endpoint you entered. Scores remain experimental until a labeled reference dataset exists.",
-    stepConfigureBody: "Add the target endpoint and claimed model, or load the local mock.",
+    stepConfigureBody: "Add the target endpoint and claimed model.",
     stepRunBody: "Run the selected probes against each provider separately.",
     stepReviewBody: "Inspect scores, evidence, metadata mismatches, and drift before trusting a claim.",
     configuredProviders: "Providers configured",
-    loadMock: "Load mock demo settings",
     claimedFamily: "Claimed family",
     confidence: "confidence",
     mostLikely: "Experimental family similarity",
@@ -135,13 +145,13 @@ const STRINGS = {
     ok: "OK",
     targetProvider: "Target provider",
     backupProvider: "Backup provider",
-    mockTargetProvider: "Mock target provider",
     provider: "Provider",
     moveUp: "Move {label} up",
     moveDown: "Move {label} down",
     removeProvider: "Remove {label}",
+    removeConfirm: "Click {label} again to confirm removal",
     baseUrlRequired: "{label}: base URL is required.",
-    modelRequired: "{label}: claimed model is required.",
+    modelRequired: "{label}: the model id sent to the endpoint is required.",
     baseUrlInvalidProtocol: "{label}: base URL must start with http:// or https://.",
     baseUrlInvalid: "{label}: base URL is not a valid URL.",
     connectedIn: "Connected in {ms}ms{raw}.",
@@ -155,13 +165,12 @@ const STRINGS = {
     fallbackAccepted: "Accepted answer came from {label}.",
     fallbackNone: "No provider returned an accepted answer.",
     fallbackFailed: "Fallback check failed.",
-    mockLoaded:
-      "Mock demo loaded. Start the mock provider with npm run dev:mock, then run the fingerprint.",
     jsonCopied: "JSON report copied to clipboard.",
     copyFailed: "Clipboard copy failed. Use Export Markdown instead.",
     updatesTitle: "Updates",
     updatesIntro:
       "Check GitHub Releases only when you click. Nothing is sent to a ModelMirage server.",
+    updatesNotChecked: "No release check has been run yet.",
     githubRepository: "GitHub repository",
     currentVersion: "Current version",
     checkingUpdates: "Checking GitHub Releases...",
@@ -187,6 +196,12 @@ const STRINGS = {
     antiSpoofingTitle: "Anti-spoofing indicators",
     noAntiSpoofing:
       "No mismatch was observed in this run. Absence of a finding is not proof of authenticity.",
+    consensusTitle: "Multi-engine consensus",
+    routingTitle: "Hidden routing analysis",
+    explanationTitle: "Explainable verification",
+    supportingEvidence: "Supporting evidence",
+    opposingEvidence: "Opposing evidence",
+    missingDataTitle: "Missing data",
     familyMatch: "Family match",
     exactModelMatch: "Exact model match",
     providerMatch: "Provider match",
@@ -203,8 +218,16 @@ const STRINGS = {
     datasetVersion: "Reference dataset",
     calibrationState: "Uncalibrated experimental scoring",
     workspaceLabel: "Workspace",
+    openNav: "Open navigation",
+    closeNav: "Close navigation",
+    notifications: "Workspace status",
+    notifProviders: "{n} providers configured",
+    notifProvidersSub: "Review provider connections",
+    notifAnalyses: "{n} stored analyses",
+    notifAnalysesSub: "Open evidence and history",
+    notifSettings: "Application settings",
+    notifSettingsSub: "Version and update preferences",
     navBadgeLocal: "Local",
-    dashTitle: "Everything at a glance",
     dashNoRun: "No run yet. Start a fingerprint and the verdict will appear here.",
     dashQuickRun: "Quick run",
     dashLiveLog: "Live probe log",
@@ -212,12 +235,9 @@ const STRINGS = {
     filterConnected: "Connected",
     filterUntested: "Not tested",
     filterError: "Error",
-    heroKicker: "Unified verification for LLM endpoints",
-    heroTitle: "Is this endpoint really serving the model it claims?",
     heroBody:
       "Send a small probe suite to any OpenAI-compatible endpoint and compare behavioral evidence, latency, and metadata, locally with your own key.",
     heroCardTitle: "Claimed vs. observed",
-    heroCardHint: "Evidence-weighted family estimates, never just the returned model name.",
     kpiProviders: "Providers tested",
     kpiExecutions: "Probe executions",
     kpiSuccessful: "Successful probes",
@@ -231,7 +251,14 @@ const STRINGS = {
     requestLimitExceeded: "Request limit would be exceeded. Lower the suite, rounds, or provider count.",
     tokenBudgetExceeded: "Token budget reached. The run was stopped locally.",
     driftTitle: "Consistency and drift",
+    driftFamilyChange: "Top family changed from {from} to {to}.",
+    driftStatusChange: "Status changed from {from} to {to}.",
+    driftEvidenceChange: "Evidence quality changed from {from} to {to}.",
+    driftCapabilityChange: "Capability similarity changed from {from} to {to}.",
+    driftLatencyChange: "Average latency changed from {from} to {to}.",
     driftNoData: "Run the same provider twice to compare behavior over time.",
+    driftNoAlerts: "Both stored runs agree; no drift signal was observed.",
+    requestLimitCapped: "Request budget reached: the run stopped after {n} probes per provider. Raise the limit or choose a smaller suite.",
     classifierConfidence: "Classifier confidence",
     calibratedProbability: "Calibrated probability",
     statusStrong: "Strong match",
@@ -242,7 +269,6 @@ const STRINGS = {
     statusInconclusive: "Inconclusive",
     navGroupWorkspace: "Workspace",
     navGroupSystem: "System",
-    leadDashboard: "Verdict, providers, and probe activity in one pass.",
     leadProviders: "The endpoints you audit, with their connection state.",
     leadRun: "Pick the suite and limits, then run each provider separately.",
     leadResults: "Evidence-weighted estimates for the latest run.",
@@ -261,9 +287,19 @@ const STRINGS = {
     statPerProvider: "{n} per provider",
     statSuccessRate: "{p} success",
     plannedRequests: "{n} requests planned",
+    statBackups: "{n} comparison / fallback",
+    statOfTotal: "of {n} providers",
+    statTesting: "{n} being tested",
+    statAllChecked: "All endpoints checked",
+    statNoErrors: "No connection errors",
+    statPlannedRequests: "Planned requests",
+    statProbesEach: "Probes per provider",
+    statPerRequest: "per request",
+    runConfigTitle: "Run configuration",
+    runConfigBody: "Suite, limits and request budget for this run.",
   },
   fa: {
-    brandSubtitle: "اثرانگشت‌یابی لوکال پروایدر",
+    brandSubtitle: "اثرانگشت‌گیری محلی پروایدرها",
     consoleTitle: "کنسول اعتبارسنجی",
     navProviders: "پروایدرها",
     navRun: "اجرای تست",
@@ -274,7 +310,8 @@ const STRINGS = {
     providersTitle: "پروایدرها",
     providersIntro:
       "آدرس سرویسی را وارد کن که می‌خواهی بررسی شود. کلیدت در همین تب می‌ماند و فقط به همان آدرس ارسال می‌شود.",
-    add: "افزودن",
+    add: "افزودن پروایدر",
+    presetTitle: "انتخاب پروایدر",
     primaryTarget: "هدف اصلی",
     comparisonFallback: "مقایسه / جایگزین",
     order: "ترتیب",
@@ -308,15 +345,15 @@ const STRINGS = {
     fallbackHint: "برای تست جایگزین خودکار، پروایدر دوم اضافه کن.",
     fallbackLogLabel: "تلاش‌های جایگزین",
     resultsTitle: "نتیجه اثر انگشت‌گیری",
-    resultsIntro: "درصدها برآورد بر اساس شواهد هستند، نه اثبات نسخه دقیق مدل.",
+    resultsIntro: "درصدها شباهت آزمایشی کالیبره‌نشده بر اساس شواهد هستند، نه اثبات نسخه دقیق مدل.",
     exportMarkdown: "خروجی Markdown",
     copyJson: "کپی JSON",
     checkSettings: "تنظیمات پروایدر را بررسی کن.",
-    noResultsKicker: "با ماک لوکال شروع کن",
+    noResultsKicker: "یک پروایدر تنظیم کن",
     noResultsTitle: "هنوز نتیجه‌ای نیست",
-    noResultsBefore: "ماک را با دستور",
+    noResultsBefore: "در بخش پروایدرها، آدرس سرویس و مدل ادعایی را وارد کن",
     noResultsAfter:
-      "اجرا کن، هدف پیش‌فرض را نگه دار و تست را شروع کن. برای سرویس ابری، تست‌ها فقط به آدرس پایه واردشده ارسال می‌شوند.",
+      " و بعد تست را شروع کن. تست‌ها فقط به آدرس پایه واردشده ارسال می‌شوند.",
     inspectorTitle: "بازرس نشست",
     sessionStatus: "وضعیت نشست",
     recentRuns: "اجراهای اخیر",
@@ -324,11 +361,10 @@ const STRINGS = {
     securityTitle: "مدل امنیتی لوکال",
     securityBody:
       "بدون حساب و بدون ردیابی. کلید API فقط در همین تب می‌ماند و فقط به آدرسی که وارد کرده‌ای ارسال می‌شود. امتیازها تا زمان وجود دیتاست برچسب‌دار، آزمایشی می‌مانند.",
-    stepConfigureBody: "آدرس سرویس و مدل ادعایی را وارد کن، یا دمو‌ی لوکال را بارگذاری کن.",
+    stepConfigureBody: "آدرس سرویس و مدل ادعایی را وارد کن.",
     stepRunBody: "تست‌های انتخاب‌شده را برای هر پروایدر به‌صورت جدا اجرا کن.",
     stepReviewBody: "امتیازها، شواهد، ناسازگاری متادیتا و تغییر رفتار را قبل از اعتماد بررسی کن.",
     configuredProviders: "پروایدرهای تنظیم‌شده",
-    loadMock: "بارگذاری تنظیمات دمو",
     claimedFamily: "خانواده ادعایی",
     confidence: "اطمینان",
     mostLikely: "شباهت آزمایشی خانواده‌ها (غیرکالیبره)",
@@ -358,13 +394,13 @@ const STRINGS = {
     ok: "موفق",
     targetProvider: "پروایدر هدف",
     backupProvider: "پروایدر پشتیبان",
-    mockTargetProvider: "پروایدر هدف دمو",
     provider: "پروایدر",
     moveUp: "انتقال {label} به بالا",
     moveDown: "انتقال {label} به پایین",
     removeProvider: "حذف {label}",
+    removeConfirm: "برای تأیید حذف {label} دوباره کلیک کنید",
     baseUrlRequired: "{label}: آدرس پایه لازم است.",
-    modelRequired: "{label}: مدل ادعایی لازم است.",
+    modelRequired: "{label}: شناسه مدلی که به اندپوینت فرستاده می‌شود لازم است.",
     baseUrlInvalidProtocol: "{label}: آدرس پایه باید با http:// یا https:// شروع شود.",
     baseUrlInvalid: "{label}: آدرس پایه معتبر نیست.",
     connectedIn: "متصل شد در {ms} میلی‌ثانیه{raw}.",
@@ -378,13 +414,12 @@ const STRINGS = {
     fallbackAccepted: "پاسخ پذیرفته‌شده از {label} آمد.",
     fallbackNone: "هیچ پروایدر‌ی پاسخ پذیرفته‌شده نداد.",
     fallbackFailed: "بررسی جایگزین ناموفق بود.",
-    mockLoaded:
-      "تنظیمات دمو بارگذاری شد. ماک را با npm run dev:mock اجرا کن و بعد تست را شروع کن.",
     jsonCopied: "گزارش JSON در کلیپ‌بورد کپی شد.",
     copyFailed: "کپی در کلیپ‌بورد ناموفق بود. از خروجی Markdown استفاده کن.",
     updatesTitle: "به‌روزرسانی‌ها",
     updatesIntro:
       "فقط وقتی روی دکمه کلیک می‌کنی، انتشارهای گیت‌هاب بررسی می‌شوند. چیزی به سرور ModelMirage ارسال نمی‌شود.",
+    updatesNotChecked: "هنوز انتشارها بررسی نشده‌اند.",
     githubRepository: "ریپوی گیت‌هاب",
     currentVersion: "نسخه فعلی",
     checkingUpdates: "در حال بررسی انتشارهای گیت‌هاب...",
@@ -410,6 +445,12 @@ const STRINGS = {
     antiSpoofingTitle: "نشانه‌های ضدجعل",
     noAntiSpoofing:
       "در این اجرا ناسازگاری مشاهده نشد. نبودن نشانه، اثبات اصالت نیست.",
+    consensusTitle: "اجماع چندموتوره",
+    routingTitle: "تحلیل مسیریابی پنهان",
+    explanationTitle: "اعتبارسنجی توضیح‌پذیر",
+    supportingEvidence: "شواهد موافق",
+    opposingEvidence: "شواهد مخالف",
+    missingDataTitle: "داده‌های مفقود",
     familyMatch: "تطابق خانواده",
     exactModelMatch: "تطابق دقیق مدل",
     providerMatch: "تطابق ارائه‌دهنده",
@@ -426,9 +467,17 @@ const STRINGS = {
     datasetVersion: "دیتاست مرجع",
     calibrationState: "امتیازدهی آزمایشی و غیرکالیبره",
     workspaceLabel: "محیط کاری",
+    openNav: "بازکردن ناوبری",
+    closeNav: "بستن ناوبری",
+    notifications: "وضعیت محیط کاری",
+    notifProviders: "{n} پروایدر تنظیم شده است",
+    notifProvidersSub: "اتصال پروایدرها را بررسی کن",
+    notifAnalyses: "{n} تحلیل ذخیره شده است",
+    notifAnalysesSub: "شواهد و تاریخچه را باز کن",
+    notifSettings: "تنظیمات برنامه",
+    notifSettingsSub: "نسخه و تنظیمات به‌روزرسانی",
     navBadgeLocal: "لوکال",
     navDashboard: "داشبورد",
-    dashTitle: "همه‌چیز در یک نگاه",
     dashNoRun: "هنوز اجرایی انجام نشده است. یک تست مدل اجرا کن تا حکم اینجا نمایش داده شود.",
     dashQuickRun: "اجرای سریع",
     dashLiveLog: "لاگ زنده تست‌ها",
@@ -436,12 +485,9 @@ const STRINGS = {
     filterConnected: "متصل",
     filterUntested: "تست‌نشده",
     filterError: "خطادار",
-    heroKicker: "اعتبارسنجی یکپارچه برای اندپوینت‌های LLM",
-    heroTitle: "آیا این سرویس واقعاً همان مدلی را اجرا می‌کند که ادعا می‌کند؟",
     heroBody:
       "یک مجموعه تست کوچک را به هر آدرس سازگار با OpenAI بفرست و شواهد رفتاری، زمان پاسخ و فراداده را لوکال و با کلید خودت مقایسه کن.",
     heroCardTitle: "ادعا در برابر مشاهده",
-    heroCardHint: "برآورد خانواده‌ها بر اساس شواهد است، نه فقط نام مدل برگشتی.",
     kpiProviders: "پروایدرهای تست‌شده",
     kpiExecutions: "اجراهای تست",
     kpiSuccessful: "تست‌های موفق",
@@ -455,7 +501,14 @@ const STRINGS = {
     requestLimitExceeded: "سقف تعداد درخواست رد می‌شود. تعداد تست، دور یا پروایدر را کم کن.",
     tokenBudgetExceeded: "سقف توکن پر شد. اجرا در دستگاه تو متوقف شد.",
     driftTitle: "سازگاری و تغییر رفتار",
+    driftFamilyChange: "خانواده برتر از {from} به {to} تغییر کرد.",
+    driftStatusChange: "وضعیت از {from} به {to} تغییر کرد.",
+    driftEvidenceChange: "کیفیت شواهد از {from} به {to} تغییر کرد.",
+    driftCapabilityChange: "شباهت توانمندی از {from} به {to} تغییر کرد.",
+    driftLatencyChange: "میانگین زمان پاسخ از {from} به {to} تغییر کرد.",
     driftNoData: "یک پروایدر را دو بار تست کن تا تغییر رفتار آن در طول زمان مقایسه شود.",
+    driftNoAlerts: "هر دو اجرای ذخیره‌شده هم‌خوان‌اند؛ نشانه‌ای از تغییر رفتار دیده نشد.",
+    requestLimitCapped: "سقف درخواست پر شد: اجرا بعد از {n} تست برای هر پروایدر متوقف شد. سقف را بالا ببر یا مجموعه تست کوچک‌تری انتخاب کن.",
     classifierConfidence: "اطمینان طبقه‌بند",
     calibratedProbability: "احتمال کالیبره‌شده",
     statusStrong: "تطابق قوی",
@@ -466,7 +519,6 @@ const STRINGS = {
     statusInconclusive: "نامشخص",
     navGroupWorkspace: "فضای کاری",
     navGroupSystem: "سیستم",
-    leadDashboard: "حکم، پروایدرها و فعالیت تست‌ها در یک نگاه.",
     leadProviders: "اندپوینت‌هایی که بررسی می‌کنی، همراه وضعیت اتصالشان.",
     leadRun: "مجموعه تست و محدودیت‌ها را انتخاب کن و هر پروایدر را جدا اجرا کن.",
     leadResults: "برآوردهای مبتنی بر شواهد برای آخرین اجرا.",
@@ -485,6 +537,16 @@ const STRINGS = {
     statPerProvider: "{n} در هر پروایدر",
     statSuccessRate: "نرخ موفقیت {p}",
     plannedRequests: "{n} درخواست برنامه‌ریزی‌شده",
+    statBackups: "{n} مقایسه / جایگزین",
+    statOfTotal: "از {n} پروایدر",
+    statTesting: "{n} در حال تست",
+    statAllChecked: "همه اندپوینت‌ها بررسی شده‌اند",
+    statNoErrors: "بدون خطای اتصال",
+    statPlannedRequests: "درخواست برنامه‌ریزی‌شده",
+    statProbesEach: "تست برای هر پروایدر",
+    statPerRequest: "برای هر درخواست",
+    runConfigTitle: "تنظیمات اجرا",
+    runConfigBody: "مجموعه تست، محدودیت‌ها و بودجه درخواست این اجرا.",
   },
 } as const;
 
@@ -528,6 +590,88 @@ function removeStorage(key: string): void {
   }
 }
 
+const SNAPSHOT_STATUSES = new Set([
+  "strong-match",
+  "likely-match",
+  "partial-match",
+  "mismatch-detected",
+  "unknown-model",
+  "inconclusive",
+]);
+
+function isRunSnapshot(value: unknown): value is RunSnapshot {
+  if (!value || typeof value !== "object") return false;
+  const item = value as Record<string, unknown>;
+  if (typeof item.verificationId !== "string" || typeof item.providerId !== "string") return false;
+  if (typeof item.providerLabel !== "string" || typeof item.claimedModel !== "string") return false;
+  if (typeof item.timestamp !== "string" || Number.isNaN(Date.parse(item.timestamp))) return false;
+  if (typeof item.status !== "string" || !SNAPSHOT_STATUSES.has(item.status)) return false;
+  if (typeof item.topFamily !== "string") return false;
+  if (typeof item.evidenceQuality !== "number" || !Number.isFinite(item.evidenceQuality)) return false;
+  if (typeof item.successfulProbes !== "number" || typeof item.totalProbes !== "number") return false;
+  return true;
+}
+
+/**
+ * Reads the stored run history defensively: localStorage is user-editable and
+ * can also hold snapshots written by an older schema, and a malformed entry
+ * used to crash the dashboard on first render.
+ */
+function parseRunHistory(raw: string | null): RunSnapshot[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(isRunSnapshot);
+  } catch {
+    return [];
+  }
+}
+
+const PROVIDERS_STORAGE_KEY = "modelmirage-providers";
+
+/**
+ * Restores the saved endpoint configuration. Secrets are deliberately never
+ * written to storage, so a restored provider always starts with an empty key.
+ */
+function parseProviders(raw: string | null): ProviderDraft[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.flatMap((entry) => {
+      if (!entry || typeof entry !== "object") return [];
+      const item = entry as Record<string, unknown>;
+      if (typeof item.id !== "string" || typeof item.baseUrl !== "string" || typeof item.model !== "string") return [];
+      const protocol =
+        item.protocol === "anthropic" || item.protocol === "gemini" || item.protocol === "openai-compatible"
+          ? item.protocol
+          : undefined;
+      return [
+        {
+          id: item.id,
+          label: typeof item.label === "string" && item.label.trim() ? item.label : item.id,
+          baseUrl: item.baseUrl,
+          model: item.model,
+          protocol,
+          claimedModel: typeof item.claimedModel === "string" ? item.claimedModel : undefined,
+          claimedProvider: typeof item.claimedProvider === "string" ? item.claimedProvider : undefined,
+          blind: item.blind === true ? true : undefined,
+          apiKey: "",
+        } satisfies ProviderDraft,
+      ];
+    });
+  } catch {
+    return [];
+  }
+}
+
+function toStoredProvider(provider: ProviderDraft): Omit<ProviderDraft, "apiKey"> {
+  // Drop the key explicitly: only endpoint configuration is persisted.
+  const { apiKey: _apiKey, ...rest } = provider;
+  return rest;
+}
+
 function makeId(prefix: string): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return `${prefix}-${crypto.randomUUID()}`;
@@ -541,16 +685,8 @@ function initialProviders(locale: Locale): ProviderDraft[] {
     {
       id: "target-1",
       label: t.targetProvider,
-      baseUrl: "http://127.0.0.1:8787/v1",
-      model: "gpt-5",
-      apiKey: "",
-      protocol: "openai-compatible",
-    },
-    {
-      id: "fallback-1",
-      label: t.backupProvider,
-      baseUrl: "http://127.0.0.1:11434/v1",
-      model: "llama3.1",
+      baseUrl: "",
+      model: "",
       apiKey: "",
       protocol: "openai-compatible",
     },
@@ -606,32 +742,38 @@ function localizeEvidence(text: string, locale: Locale): string {
   return text;
 }
 
-function Cube3d() {
-  return (
-    <span className="cube3d" aria-hidden="true">
-      <span className="cube-face cf-front">M</span>
-      <span className="cube-face cf-back" />
-      <span className="cube-face cf-right" />
-      <span className="cube-face cf-left" />
-      <span className="cube-face cf-top" />
-      <span className="cube-face cf-bottom" />
-    </span>
-  );
-}
-
-function handleTilt(event: { currentTarget: HTMLElement; clientX: number; clientY: number }) {
-  const el = event.currentTarget;
-  const rect = el.getBoundingClientRect();
-  const px = (event.clientX - rect.left) / rect.width - 0.5;
-  const py = (event.clientY - rect.top) / rect.height - 0.5;
-  el.style.setProperty("--tilt-y", `${(px * 10).toFixed(2)}deg`);
-  el.style.setProperty("--tilt-x", `${(-py * 8).toFixed(2)}deg`);
-}
-
-function resetTilt(event: { currentTarget: HTMLElement }) {
-  event.currentTarget.style.setProperty("--tilt-x", "0deg");
-  event.currentTarget.style.setProperty("--tilt-y", "0deg");
-}
+const serverIcon = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+    <rect x="3" y="4" width="18" height="7" rx="2" />
+    <rect x="3" y="13" width="18" height="7" rx="2" />
+    <path d="M7 7.5h.01M7 16.5h.01" strokeLinecap="round" />
+  </svg>
+);
+const playIcon = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+    <circle cx="12" cy="12" r="9" />
+    <path d="M10 8.5v7l6-3.5-6-3.5Z" fill="currentColor" stroke="none" />
+  </svg>
+);
+const shieldCheckIcon = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+    <path d="M12 3l7 3v5c0 4.6-3 8.2-7 10-4-1.8-7-5.4-7-10V6l7-3Z" strokeLinejoin="round" />
+    <path d="m9 12 2.2 2.2L15.5 10" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+const clockIcon = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7v5l3.2 1.8" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+const tokenIcon = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+    <ellipse cx="12" cy="5.5" rx="8" ry="3" />
+    <path d="M4 5.5V12c0 1.7 3.6 3 8 3s8-1.3 8-3V5.5" />
+    <path d="M4 12v6.5c0 1.7 3.6 3 8 3s8-1.3 8-3V12" />
+  </svg>
+);
 
 function EvidenceGauge({ value, label, caption }: { value: number; label: string; caption: string }) {
   const clamped = Math.max(0, Math.min(100, value));
@@ -697,15 +839,28 @@ function StatCard({
   series,
   tone,
   note,
+  iconKind,
 }: {
   label: string;
   value: string;
   series: number[];
   tone: "violet" | "blue" | "green" | "amber";
   note: string;
+  iconKind?: "server" | "play" | "shield" | "clock" | "token";
 }) {
+  const icon =
+    iconKind === "server" || (!iconKind && tone === "violet")
+      ? serverIcon
+      : iconKind === "play" || (!iconKind && tone === "blue")
+        ? playIcon
+        : iconKind === "shield" || (!iconKind && tone === "green")
+          ? shieldCheckIcon
+          : iconKind === "token"
+            ? tokenIcon
+            : clockIcon;
   return (
     <article className={`stat tone-${tone}`}>
+      <span className="stat-icon" aria-hidden="true">{icon}</span>
       <p className="stat-label">{label}</p>
       <p className="stat-value mono">{value}</p>
       {series.length > 1 ? <Sparkline values={series} tone={tone} /> : <p className="stat-empty">{note}</p>}
@@ -754,21 +909,26 @@ export function App() {
       ? hash
       : "dashboard";
   });
-  const [providers, setProviders] = useState<ProviderDraft[]>(() => initialProviders(locale));
+  const [providers, setProviders] = useState<ProviderDraft[]>(() => {
+    const stored = parseProviders(readStorage(PROVIDERS_STORAGE_KEY));
+    return stored.length ? stored : initialProviders(locale);
+  });
   const [connections, setConnections] = useState<Record<string, ConnectionStatus>>({});
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!pendingDeleteId) return;
+    const timer = setTimeout(() => setPendingDeleteId(null), 3500);
+    return () => clearTimeout(timer);
+  }, [pendingDeleteId]);
   const [mode, setMode] = useState<"quick" | "full">("full");
   const [rounds, setRounds] = useState(2);
   const [providerQuery, setProviderQuery] = useState("");
   const [maxRequests, setMaxRequests] = useState(200);
   const [tokenBudget, setTokenBudget] = useState(0);
-  const [runHistory, setRunHistory] = useState<RunSnapshot[]>(() => {
-    try {
-      const parsed = JSON.parse(readStorage("modelmirage-run-history") ?? "[]") as unknown;
-      return Array.isArray(parsed) ? (parsed as RunSnapshot[]) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [runHistory, setRunHistory] = useState<RunSnapshot[]>(() =>
+    parseRunHistory(readStorage("modelmirage-run-history")),
+  );
   const [timeoutMs, setTimeoutMs] = useState(30000);
   const [showKeys, setShowKeys] = useState(false);
   const [isRunning, setIsRunning] = useState(false);
@@ -796,6 +956,8 @@ export function App() {
   const searchRef = useRef<HTMLInputElement>(null);
   const [jumpQuery, setJumpQuery] = useState("");
   const [jumpOpen, setJumpOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -803,6 +965,17 @@ export function App() {
     document.title = locale === "fa" ? "ModelMirage | بررسی مدل" : "ModelMirage";
     writeStorage("modelmirage-lang", locale);
   }, [locale]);
+
+  // Persisting belongs in an effect: state updaters must stay pure, and React
+  // may invoke them twice (StrictMode) which used to duplicate storage writes.
+  useEffect(() => {
+    writeStorage("modelmirage-run-history", JSON.stringify(runHistory));
+  }, [runHistory]);
+
+  // Endpoint configuration survives a reload; API keys never leave tab memory.
+  useEffect(() => {
+    writeStorage(PROVIDERS_STORAGE_KEY, JSON.stringify(providers.map(toStoredProvider)));
+  }, [providers]);
 
   useEffect(() => {
     const syncFromHash = () => {
@@ -861,8 +1034,7 @@ export function App() {
     return [...ids];
   }, [assessments]);
 
-  function statusText(status: ProviderAssessment["status"]): string {
-    switch (status) {
+  function statusText(status: ProviderAssessment["status"]): string {    switch (status) {
       case "strong-match":
         return t.statusStrong;
       case "likely-match":
@@ -875,6 +1047,40 @@ export function App() {
         return t.statusUnknown;
       default:
         return t.statusInconclusive;
+    }
+  }
+
+  /** Evidence lines come from the scorer, engine sentences from the analyzers. */
+  function localizeAnalysisItem(text: string): string {
+    return localizeEngineText(localizeEvidence(text, locale), locale);
+  }
+
+  function driftDetail(alert: DriftAlert, previous: RunSnapshot, current: RunSnapshot): string {
+    switch (alert.kind) {
+      case "top-family-change":
+        return fill(t.driftFamilyChange, {
+          from: familyLabel(previous.topFamily as FamilyId),
+          to: familyLabel(current.topFamily as FamilyId),
+        });
+      case "status-change":
+        return fill(t.driftStatusChange, { from: statusText(previous.status), to: statusText(current.status) });
+      case "evidence-quality-change":
+        return fill(t.driftEvidenceChange, {
+          from: formatPercent(locale, previous.evidenceQuality),
+          to: formatPercent(locale, current.evidenceQuality),
+        });
+      case "capability-change":
+        return fill(t.driftCapabilityChange, {
+          from: previous.capabilitySimilarity === null ? "—" : formatPercent(locale, previous.capabilitySimilarity),
+          to: current.capabilitySimilarity === null ? "—" : formatPercent(locale, current.capabilitySimilarity),
+        });
+      case "latency-change":
+        return fill(t.driftLatencyChange, {
+          from: previous.averageLatencyMs === null ? "—" : `${formatNumber(locale, previous.averageLatencyMs)}ms`,
+          to: current.averageLatencyMs === null ? "—" : `${formatNumber(locale, current.averageLatencyMs)}ms`,
+        });
+      default:
+        return alert.detail;
     }
   }
 
@@ -896,23 +1102,93 @@ export function App() {
     setConnections((current) => ({ ...current, [id]: { state: "idle", message: "" } }));
   }
 
-  function addProvider() {
-    const id = makeId("provider");
+  /**
+   * Applies a known-provider preset (public base URL + protocol only, never
+   * a key or a claimed model). The app defaults to a single target, so a
+   * preset replaces the first card that is still blank or only carries a
+   * previously picked preset (no model or key entered yet) instead of
+   * piling up cards. Once a card has a model or key, the next preset
+   * appends a comparison/fallback card.
+   */
+  function addProviderPreset(presetId: string) {
+    const preset = getProviderPreset(presetId);
+    if (!preset || isRunning) return;
+    const isPresetOnly = (item: ProviderDraft): boolean =>
+      !item.model.trim() &&
+      !item.apiKey.trim() &&
+      PROVIDER_PRESETS.some((saved) => saved.baseUrl === item.baseUrl && saved.label === item.label);
+    const replaceable = providers.find(
+      (item) => (!item.baseUrl.trim() && !item.model.trim()) || isPresetOnly(item),
+    );
+    if (replaceable) {
+      setProviders(
+        providers.map((item) =>
+          item.id === replaceable.id
+            ? { ...item, label: preset.label, baseUrl: preset.baseUrl, protocol: preset.protocol, apiKey: "" }
+            : item,
+        ),
+      );
+      setConnections((current) => {
+        const next = { ...current };
+        delete next[replaceable.id];
+        return next;
+      });
+      return;
+    }
     setProviders((current) => [
       ...current,
       {
-        id,
-        label: `${t.provider} ${formatNumber(locale, current.length + 1)}`,
-        baseUrl: "",
+        id: makeId("provider"),
+        label: preset.label,
+        baseUrl: preset.baseUrl,
         model: "",
         apiKey: "",
-        protocol: "openai-compatible",
+        protocol: preset.protocol,
       },
     ]);
   }
 
+  function addProvider() {
+    const id = makeId("provider");
+    setProviders((current) => {
+      const usedLabels = new Set(current.map((item) => item.label));
+      let number = current.length + 1;
+      while (usedLabels.has(`${t.provider} ${formatNumber(locale, number)}`)) number += 1;
+      return [
+        ...current,
+        {
+          id,
+          label: `${t.provider} ${formatNumber(locale, number)}`,
+          baseUrl: "",
+          model: "",
+          apiKey: "",
+          protocol: "openai-compatible",
+        },
+      ];
+    });
+  }
+
   function removeProvider(id: string) {
-    setProviders((current) => (current.length > 1 ? current.filter((item) => item.id !== id) : current));
+    if (providers.length <= 1) return;
+    // Two-step delete: the first click arms the button, the second removes.
+    // A provider card holds a typed API key, so one stray click must not
+    // destroy it without a chance to back out.
+    if (pendingDeleteId !== id) {
+      setPendingDeleteId(id);
+      return;
+    }
+    setPendingDeleteId(null);
+    setProviders((current) => current.filter((item) => item.id !== id));
+    // Drop the removed provider's connection state and its result tab, so the
+    // Results page never keeps showing a target that no longer exists.
+    setConnections((current) => {
+      if (!(id in current)) return current;
+      const next = { ...current };
+      delete next[id];
+      return next;
+    });
+    setAssessments((current) => current.filter((item) => item.providerId !== id));
+    setSelectedIndex(0);
   }
 
   function moveProvider(id: string, direction: -1 | 1) {
@@ -939,6 +1215,9 @@ export function App() {
       } catch {
         return fill(t.baseUrlInvalid, { label: provider.label });
       }
+      // The endpoint needs a real model id; sending "unknown" only produces a
+      // confusing 400/404 later.
+      if (!provider.model.trim()) return fill(t.modelRequired, { label: provider.label });
     }
     return "";
   }
@@ -966,6 +1245,13 @@ export function App() {
       ...current,
       [provider.id]: { state: "testing", message: t.testingConnectionStatus },
     }));
+    if (!provider.model.trim()) {
+      setConnections((current) => ({
+        ...current,
+        [provider.id]: { state: "error", message: fill(t.modelRequired, { label: provider.label }) },
+      }));
+      return;
+    }
     try {
       const result = await executeProbe(toConfig(provider), CONNECTION_PROBE, { timeoutMs });
       if (result.ok) {
@@ -1025,25 +1311,26 @@ export function App() {
           round: roundIndex + 1,
         })),
       ).flat();
-      const estimatedRequests = providers.length * jobs.length;
-      if (estimatedRequests > maxRequests) {
-        setError(t.requestLimitExceeded);
-        return;
-      }
+      // `maxRequests` is a hard per-provider cap, exactly like the CLI runner.
+      // The run is truncated instead of rejected, so a user with a large suite
+      // still gets evidence from the probes the budget allows.
+      const cappedJobs = Number.isFinite(maxRequests) && maxRequests > 0 ? jobs.slice(0, maxRequests) : jobs;
+      const capped = cappedJobs.length < jobs.length;
       let spentTokens = 0;
       let budgetStopped = false;
+      let limitStopped = false;
       const nextAssessments: ProviderAssessment[] = [];
 
       for (const draft of providers) {
         const provider = toConfig(draft);
         const executions = [];
-        for (const [index, job] of jobs.entries()) {
+        for (const [index, job] of cappedJobs.entries()) {
           if (cancelRef.current) break;
           setProgress(
             fill(t.testingProvider, {
               label: provider.label,
               current: formatNumber(locale, index + 1),
-              total: formatNumber(locale, jobs.length),
+              total: formatNumber(locale, cappedJobs.length),
               id: job.probe.id,
             }),
           );
@@ -1051,6 +1338,9 @@ export function App() {
           executions.push({
             ...execution,
             expectedContains: job.probe.expectedContains,
+            expectedExact: job.probe.expectedExact,
+            expectedPattern: job.probe.expectedPattern,
+            forbiddenContains: job.probe.forbiddenContains,
             round: job.round,
             temperature: execution.temperature ?? job.probe.temperature,
             topP: execution.topP ?? job.probe.topP,
@@ -1072,7 +1362,7 @@ export function App() {
           ]);
           if (tokenBudget > 0 && spentTokens >= tokenBudget) {
             budgetStopped = true;
-            cancelRef.current = true;
+            limitStopped = true;
             setProgress(t.tokenBudgetExceeded);
             break;
           }
@@ -1080,20 +1370,24 @@ export function App() {
         const assessment = assessProvider(provider, executions);
         nextAssessments.push(assessment);
         setAssessments([...nextAssessments]);
-        if (cancelRef.current) break;
+        if (cancelRef.current || limitStopped) break;
       }
 
-      if (!cancelRef.current && nextAssessments.length) {
+      if (nextAssessments.length) {
         const snapshots = nextAssessments.map((assessment) => createSnapshot(assessment));
-        setRunHistory((current) => {
-          const next = [...current, ...snapshots].slice(-100);
-          writeStorage("modelmirage-run-history", JSON.stringify(next));
-          return next;
-        });
+        setRunHistory((current) => [...current, ...snapshots].slice(-100));
       }
 
       setSelectedIndex(0);
-      setNotice(budgetStopped ? t.tokenBudgetExceeded : cancelRef.current ? t.runStopped : t.runComplete);
+      setNotice(
+        budgetStopped
+          ? t.tokenBudgetExceeded
+          : cancelRef.current
+            ? t.runStopped
+            : capped
+              ? fill(t.requestLimitCapped, { n: formatNumber(locale, cappedJobs.length) })
+              : t.runComplete,
+      );
       if (nextAssessments.length) {
         setActiveSection("results");
         if (window.location.hash !== "#results") window.location.hash = "results";
@@ -1118,7 +1412,9 @@ export function App() {
     setIsFallbackRunning(true);
     setFallbackLog([t.fallbackStarted]);
     try {
-      const result = await executeWithFallback(providers.map(toConfig), FALLBACK_PROBE);
+      const result = await executeWithFallback(providers.map(toConfig), FALLBACK_PROBE, (provider, probe) =>
+        executeProbe(provider, probe, { timeoutMs }),
+      );
       const lines = result.attempts.map((attempt) => {
         const { execution } = attempt;
         const provider = providers.find((item) => item.id === attempt.providerId);
@@ -1144,25 +1440,6 @@ export function App() {
     }
   }
 
-  function loadMockDemo() {
-    setProviders((current) => {
-      const [first, ...rest] = current;
-      if (!first) return initialProviders(locale);
-      return [
-        { ...first, label: t.mockTargetProvider, baseUrl: "http://127.0.0.1:8787/v1", model: "gpt-5", apiKey: "" },
-        ...rest,
-      ];
-    });
-    setMode("full");
-    setRounds(2);
-    setAssessments([]);
-    setError("");
-    setNotice(t.mockLoaded);
-    setActiveSection("providers");
-    if (window.location.hash !== "#providers") window.location.hash = "providers";
-    requestAnimationFrame(() => window.scrollTo({ top: 0 }));
-  }
-
   function exportMarkdown() {
     if (!assessments.length) return;
     const blob = new Blob([renderMarkdownReport(assessments)], { type: "text/markdown;charset=utf-8" });
@@ -1171,23 +1448,28 @@ export function App() {
     anchor.href = url;
     anchor.download = "modelmirage-report.md";
     anchor.click();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   function exportCsv() {
     if (!assessments.length) return;
-    const blob = new Blob([renderCsvReport(assessments)], { type: "text/csv;charset=utf-8" });
+    // The byte-order mark keeps Excel from mangling Persian answer previews.
+    const csv = `\uFEFF${renderCsvReport(assessments)}`;
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
     anchor.download = "modelmirage-report.csv";
     anchor.click();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   async function exportPdf() {
     if (!assessments.length) return;
     try {
+      // pdf-lib is only needed here; loading it lazily keeps it out of the
+      // initial bundle that every first paint has to download and parse.
+      const { downloadPdfReport } = await import("./pdfReport");
       await downloadPdfReport(assessments);
       setNotice(t.runComplete);
     } catch {
@@ -1210,7 +1492,9 @@ export function App() {
       import.meta.env.VITE_MODEL_MIRAGE_REPOSITORY as string | undefined,
     );
     setGithubRepository(repo);
-    writeStorage("modelmirage-github-repo", repo);
+    // Only persist a value the user can act on: writing the built-in
+    // placeholder back into storage made the "not configured" state permanent.
+    if (repo && repo !== GITHUB_REPOSITORY_PLACEHOLDER) writeStorage("modelmirage-github-repo", repo);
     setUpdateError("");
     setUpdateNotice("");
     setUpdateInfo(null);
@@ -1275,6 +1559,13 @@ export function App() {
 
   const connectedCount = providers.filter((provider) => connections[provider.id]?.state === "ok").length;
   const plannedRequests = providers.length * getProbeSuite(mode).length * rounds;
+  const probesPerProvider = getProbeSuite(mode).length;
+  const testingCount = providers.filter((provider) => connections[provider.id]?.state === "testing").length;
+  const untestedCount = providers.filter((provider) => {
+    const state = connections[provider.id]?.state ?? "idle";
+    return state === "idle" || state === "testing";
+  }).length;
+  const connectionErrorCount = providers.filter((provider) => connections[provider.id]?.state === "error").length;
   const jumpNeedle = jumpQuery.trim().toLowerCase();
   const pageMatches = jumpNeedle
     ? ([
@@ -1314,56 +1605,20 @@ export function App() {
     if (firstProvider) goToProviderFromSearch(firstProvider);
   }
 
-  const navItems: Array<{ key: NavSection; label: string; icon: ReactElement; badge?: string }> = [
-    {
-      key: "dashboard",
-      label: t.navDashboard,
-      icon: (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-          <rect x="3" y="3" width="7.5" height="7.5" rx="2" />
-          <rect x="13.5" y="3" width="7.5" height="7.5" rx="2" />
-          <rect x="3" y="13.5" width="7.5" height="7.5" rx="2" />
-          <rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2" />
-        </svg>
-      ),
-    },
-    {
-      key: "providers",
-      label: t.navProviders,
-      badge: formatNumber(locale, providers.length),
-      icon: (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-          <rect x="3" y="4" width="18" height="6.5" rx="2" />
-          <rect x="3" y="13.5" width="18" height="6.5" rx="2" />
-          <path d="M7 7.25h.01M7 16.75h.01" strokeLinecap="round" />
-        </svg>
-      ),
-    },
-    {
-      key: "run",
-      label: t.navRun,
-      icon: (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-          <circle cx="12" cy="12" r="9" />
-          <path d="M10 8.5v7l6-3.5-6-3.5Z" fill="currentColor" stroke="none" />
-        </svg>
-      ),
-    },
+  const referenceNav: Array<{ key: NavSection; label: string; icon: ReactElement }> = [
+    { key: "dashboard", label: t.navDashboard, icon: <HomeIcon /> },
+    { key: "providers", label: t.navProviders, icon: <ServerStackIcon /> },
+    { key: "run", label: t.navRun, icon: <PlaySolidIcon /> },
     {
       key: "results",
       label: t.navResults,
-      badge: allExecutions.length ? formatNumber(locale, allExecutions.length) : undefined,
-      icon: (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-          <path d="M4 20V11M10 20V5M16 20v-6M22 20H2" strokeLinecap="round" />
-        </svg>
-      ),
+      icon: <ActivityPulseIcon />,
     },
     {
       key: "updates",
       label: t.navUpdates,
       icon: (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
           <path d="M20 12a8 8 0 1 1-2.34-5.66M20 3v5h-5" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       ),
@@ -1372,78 +1627,53 @@ export function App() {
 
   return (
     <div className="app" data-section={activeSection}>
-      <aside className="rail">
-        <a className="brand" href="#dashboard" onClick={() => selectSection("dashboard")} aria-label="ModelMirage">
-          <span className="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 40 40" fill="none">
-              <defs>
-                <linearGradient id="mm-brand-grad" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0" stopColor="#a78bfa" />
-                  <stop offset="0.55" stopColor="#8b5cf6" />
-                  <stop offset="1" stopColor="#3e9bff" />
-                </linearGradient>
-              </defs>
-              <path
-                d="M7 30V12.5c0-1.1 1.3-1.6 2-.8l11 12.4 11-12.4c.7-.8 2-.3 2 .8V30"
-                stroke="url(#mm-brand-grad)"
-                strokeWidth="4.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </span>
-          <span className="brand-text">
-            <strong>ModelMirage</strong>
-            <small>{t.brandSubtitle}</small>
-          </span>
+      {mobileNavOpen ? <button type="button" className="ref-nav-backdrop" aria-label={t.closeNav} onClick={() => setMobileNavOpen(false)} /> : null}
+      <aside className={`rail${mobileNavOpen ? " mobile-open" : ""}`}>
+        <a className="brand" href="#dashboard" onClick={() => { selectSection("dashboard"); setMobileNavOpen(false); }} aria-label="ModelMirage">
+          <span className="brand-mark"><BrandMarkM /></span>
+          <span className="brand-text"><strong>ModelMirage</strong><small>{t.brandSubtitle}</small></span>
+          <button className="ref-nav-close" type="button" aria-label={t.closeNav} onClick={(event) => { event.preventDefault(); setMobileNavOpen(false); }}><CloseIcon /></button>
         </a>
-
         <nav className="rail-nav" aria-label={t.workspaceLabel}>
-          <p className="rail-label">{t.navGroupWorkspace}</p>
-          {navItems.slice(0, 4).map((item) => (
+          {referenceNav.map((item, index) => (
             <a
-              key={item.key}
+              key={item.label}
               href={`#${item.key}`}
-              className={activeSection === item.key ? "rail-item active" : "rail-item"}
-              aria-current={activeSection === item.key ? "page" : undefined}
-              onClick={() => selectSection(item.key)}
+              className={referenceNav.findIndex((nav) => nav.key === activeSection) === index ? "rail-item active" : "rail-item"}
+              aria-current={referenceNav.findIndex((nav) => nav.key === activeSection) === index ? "page" : undefined}
+              aria-label={item.label}
+              onClick={() => { selectSection(item.key); setMobileNavOpen(false); }}
             >
-              <span className="rail-icon">{item.icon}</span>
-              <span className="rail-text">{item.label}</span>
-              {item.badge ? <span className="rail-badge mono">{item.badge}</span> : null}
-            </a>
-          ))}
-          <p className="rail-label">{t.navGroupSystem}</p>
-          {navItems.slice(4).map((item) => (
-            <a
-              key={item.key}
-              href={`#${item.key}`}
-              className={activeSection === item.key ? "rail-item active" : "rail-item"}
-              aria-current={activeSection === item.key ? "page" : undefined}
-              onClick={() => selectSection(item.key)}
-            >
-              <span className="rail-icon">{item.icon}</span>
-              <span className="rail-text">{item.label}</span>
+              <span className="rail-icon">{item.icon}</span><span className="rail-text">{item.label}</span>
             </a>
           ))}
         </nav>
-
         <div className="rail-foot">
-          <div className="rail-status">
-            <span className="status-dot" aria-hidden="true" />
-            <span>
-              <strong>{isRunning ? t.testingConnection : t.sidebarStatus}</strong>
-              <small className="mono" dir="ltr">
-                v{APP_VERSION}
-              </small>
-            </span>
+          <div className="ref-sidebar-upgrade">
+            <div>
+              <HistoryClockIcon />
+              <span><strong>{t.updatesTitle}</strong><small dir="ltr">v{APP_VERSION}</small></span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                selectSection("updates");
+                setMobileNavOpen(false);
+                void checkUpdates();
+              }}
+              disabled={isCheckingUpdates}
+            >
+              {isCheckingUpdates ? t.checkingUpdates : t.checkUpdates}
+            </button>
+            <p>{t.localPill}</p>
           </div>
-          <p className="rail-note">{t.localPill}</p>
+          <div className="ref-version"><SettingsGearIcon /><span dir="ltr">v{APP_VERSION}</span><i /><span>{isRunning ? t.testingConnection : t.sidebarStatus}</span></div>
         </div>
       </aside>
 
       <div className="main">
         <header className="topbar">
+          <button type="button" className="ref-menu-button" aria-label={t.openNav} onClick={() => setMobileNavOpen(true)}><MenuIcon /></button>
           <div
             className="search"
             role="search"
@@ -1452,12 +1682,7 @@ export function App() {
               if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setJumpOpen(false);
             }}
           >
-            <span className="search-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9">
-                <circle cx="11" cy="11" r="7" />
-                <path d="m16.5 16.5 4 4" strokeLinecap="round" />
-              </svg>
-            </span>
+            <span className="search-icon" aria-hidden="true"><SearchIcon /></span>
             <label className="sr-only" htmlFor="global-search">
               {t.searchPlaceholder}
             </label>
@@ -1488,9 +1713,7 @@ export function App() {
               role="combobox"
               aria-autocomplete="list"
             />
-            <kbd className="search-kbd mono" aria-hidden="true">
-              Ctrl K
-            </kbd>
+            <kbd className="search-kbd mono" aria-hidden="true">Ctrl K</kbd>
 
             {jumpOpen && jumpNeedle ? (
               <div className="search-pop" id="search-results" role="listbox" aria-label={t.searchPlaceholder}>
@@ -1544,36 +1767,40 @@ export function App() {
           <div className="topbar-tools">
             <button
               type="button"
-              className="icon-button"
+              className="icon-button ref-header-icon"
+              aria-label={t.checkUpdates}
+              title={t.checkUpdates}
+              disabled={isCheckingUpdates}
               onClick={() => {
                 selectSection("updates");
                 void checkUpdates();
               }}
-              disabled={isCheckingUpdates}
-              aria-label={isCheckingUpdates ? t.checkingUpdates : t.checkUpdates}
-              title={t.checkUpdates}
             >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" aria-hidden="true">
-                <path d="M20 12a8 8 0 1 1-2.34-5.66M20 3v5h-5" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
+              <HistoryClockIcon />
             </button>
+            <div className="ref-notifications">
+              <button type="button" className="icon-button ref-header-icon" aria-label={t.notifications} aria-expanded={notificationsOpen} onClick={() => setNotificationsOpen((open) => !open)}><BellIcon /></button>
+              {notificationsOpen ? (
+                <div className="ref-notification-pop">
+                  <strong>{t.notifications}</strong>
+                  <button type="button" onClick={() => { selectSection("providers"); setNotificationsOpen(false); }}>
+                    <span>{fill(t.notifProviders, { n: formatNumber(locale, providers.length) })}</span>
+                    <small>{t.notifProvidersSub}</small>
+                  </button>
+                  <button type="button" onClick={() => { selectSection("results"); setNotificationsOpen(false); }}>
+                    <span>{fill(t.notifAnalyses, { n: formatNumber(locale, runHistory.length) })}</span>
+                    <small>{t.notifAnalysesSub}</small>
+                  </button>
+                  <button type="button" onClick={() => { selectSection("updates"); setNotificationsOpen(false); }}>
+                    <span>{t.notifSettings}</span>
+                    <small>{t.notifSettingsSub}</small>
+                  </button>
+                </div>
+              ) : null}
+            </div>
             <div className="lang-switch" role="group" aria-label={t.languageLabel}>
-              <button
-                type="button"
-                aria-pressed={locale === "fa"}
-                className={locale === "fa" ? "active" : undefined}
-                onClick={() => changeLocale("fa")}
-              >
-                فارسی
-              </button>
-              <button
-                type="button"
-                aria-pressed={locale === "en"}
-                className={locale === "en" ? "active" : undefined}
-                onClick={() => changeLocale("en")}
-              >
-                EN
-              </button>
+              <button type="button" aria-pressed={locale === "fa"} className={locale === "fa" ? "active" : undefined} onClick={() => changeLocale("fa")}>فارسی</button>
+              <button type="button" aria-pressed={locale === "en"} className={locale === "en" ? "active" : undefined} onClick={() => changeLocale("en")}>EN</button>
             </div>
           </div>
         </header>
@@ -1596,361 +1823,106 @@ export function App() {
           ) : null}
 
           {activeSection === "dashboard" ? (
-            <div className="stack">
-              <div className="dash-top">
-                <section className="hero" aria-labelledby="dash-title">
-                  <div className="hero-copy">
-                    <p className="kicker">{t.heroKicker}</p>
-                    <h1 id="dash-title">{t.heroTitle}</h1>
-                    <p className="hero-body">{t.heroBody}</p>
-                    <div className="hero-actions">
-                      <button type="button" className="btn btn-primary" onClick={() => selectSection("run")}>
-                        {t.runFingerprint}
-                      </button>
-                      <button type="button" className="btn btn-ghost" onClick={loadMockDemo} disabled={isRunning}>
-                        {t.loadMock}
-                      </button>
-                    </div>
-                  </div>
-                  <div className="hero-visual tilt3d" aria-hidden="true" onMouseMove={handleTilt} onMouseLeave={resetTilt}>
-                    <div className="hero-orbit">
-                      <span className="orbit-ring" />
-                      <Cube3d />
-                    </div>
-                    <dl className="hero-facts">
-                      <div>
-                        <dt>{t.claimedModel}</dt>
-                        <dd className="mono" dir="ltr">
-                          {providers[0]?.model || "-"}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>{t.baseUrl}</dt>
-                        <dd className="mono hero-truncate" dir="ltr" title={providers[0]?.baseUrl}>
-                          {providers[0]?.baseUrl || "-"}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>{t.probeSuite}</dt>
-                        <dd>{mode === "full" ? t.full : t.quick}</dd>
-                      </div>
-                    </dl>
-                  </div>
-                </section>
-
-                <section className="panel quick" aria-labelledby="quick-title">
-                  <h2 id="quick-title" className="panel-title">
-                    {t.quickActions}
-                  </h2>
-                  <div className="quick-list">
-                    <button type="button" className="quick-item" onClick={() => selectSection("run")}>
-                      <span className="quick-icon" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-                          <circle cx="12" cy="12" r="9" />
-                          <path d="M10 8.5v7l6-3.5-6-3.5Z" fill="currentColor" stroke="none" />
-                        </svg>
-                      </span>
-                      <span className="quick-body">
-                        <strong>{t.navRun}</strong>
-                        <small className="mono">
-                          {formatNumber(locale, plannedRequests)} · {t.kpiExecutions}
-                        </small>
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      className="quick-item"
-                      onClick={() => {
-                        addProvider();
-                        selectSection("providers");
-                      }}
-                      disabled={isRunning}
-                    >
-                      <span className="quick-icon" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-                          <path d="M12 5v14M5 12h14" strokeLinecap="round" />
-                        </svg>
-                      </span>
-                      <span className="quick-body">
-                        <strong>{t.add}</strong>
-                        <small className="mono">
-                          {t.configuredProviders}: {formatNumber(locale, providers.length)}
-                        </small>
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      className="quick-item"
-                      onClick={() => {
-                        selectSection("updates");
-                        void checkUpdates();
-                      }}
-                      disabled={isCheckingUpdates}
-                    >
-                      <span className="quick-icon" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-                          <path d="M20 12a8 8 0 1 1-2.34-5.66M20 3v5h-5" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
-                      </span>
-                      <span className="quick-body">
-                        <strong>{t.checkUpdates}</strong>
-                        <small className="mono" dir="ltr">
-                          v{APP_VERSION}
-                        </small>
-                      </span>
-                    </button>
-                    <button type="button" className="quick-item" onClick={loadMockDemo} disabled={isRunning}>
-                      <span className="quick-icon" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-                          <path d="M4 7h16M4 12h16M4 17h10" strokeLinecap="round" />
-                        </svg>
-                      </span>
-                      <span className="quick-body">
-                        <strong>{t.loadMock}</strong>
-                        <small className="mono" dir="ltr">
-                          127.0.0.1:8787
-                        </small>
-                      </span>
-                    </button>
-                  </div>
-                </section>
-              </div>
-
-              <section className="stat-row" aria-label={t.kpiExecutions}>
-                <StatCard
-                  label={t.kpiProviders}
-                  value={assessments.length ? formatNumber(locale, assessments.length) : "-"}
-                  series={[]}
-                  tone="violet"
-                  note={
-                    assessments.length
-                      ? fill(t.statConfigured, { n: formatNumber(locale, providers.length) })
-                      : t.noRunData
-                  }
-                />
-                <StatCard
-                  label={t.kpiExecutions}
-                  value={allExecutions.length ? formatNumber(locale, allExecutions.length) : "-"}
-                  series={[]}
-                  tone="blue"
-                  note={
-                    allExecutions.length
-                      ? fill(t.statPerProvider, {
-                          n: formatNumber(
-                            locale,
-                            Math.round(allExecutions.length / Math.max(1, assessments.length)),
-                          ),
-                        })
-                      : t.noRunData
-                  }
-                />
-                <StatCard
-                  label={t.kpiSuccessful}
-                  value={allExecutions.length ? formatNumber(locale, successfulExecutions.length) : "-"}
-                  series={[]}
-                  tone="green"
-                  note={
-                    allExecutions.length
-                      ? fill(t.statSuccessRate, {
-                          p: formatPercent(locale, (successfulExecutions.length / allExecutions.length) * 100),
-                        })
-                      : t.noRunData
-                  }
-                />
-                <StatCard
-                  label={t.kpiAvgLatency}
-                  value={averageLatencyMs === null ? "-" : `${formatNumber(locale, averageLatencyMs)}ms`}
-                  series={latencyValues}
-                  tone="violet"
-                  note={t.noRunData}
-                />
-              </section>
-
-              <div className="dash-grid">
-                <section className="panel" aria-labelledby="activity-title">
-                  <div className="panel-head">
-                    <h2 id="activity-title" className="panel-title">
-                      {t.recentRuns}
-                    </h2>
-                    {runHistory.length ? (
-                      <button type="button" className="link-btn" onClick={() => selectSection("results")}>
-                        {t.navResults}
-                      </button>
-                    ) : null}
-                  </div>
-                  {runHistory.length ? (
-                    <ol className="activity">
-                      {[...runHistory]
-                        .slice(-5)
-                        .reverse()
-                        .map((snapshot) => (
-                          <li key={snapshot.verificationId} className="activity-row">
-                            <span className="provider-avatar" aria-hidden="true">
-                              {(snapshot.claimedModel?.trim().charAt(0) || snapshot.providerLabel.trim().charAt(0) || "M").toUpperCase()}
-                            </span>
-                            <span className="activity-body">
-                              <strong>{snapshot.providerLabel}</strong>
-                              <small className="mono" dir="ltr">
-                                {snapshot.claimedModel || "-"}
-                              </small>
-                            </span>
-                            <span className="activity-meta">
-                              <span className="mono">{formatPercent(locale, snapshot.evidenceQuality)}</span>
-                              <small>
-                                {new Intl.DateTimeFormat(locale === "fa" ? "fa-IR-u-nu-latn" : "en-US", {
-                                  dateStyle: "short",
-                                }).format(new Date(snapshot.timestamp))}
-                              </small>
-                            </span>
-                          </li>
-                        ))}
-                    </ol>
-                  ) : (
-                    <div className="panel-empty">
-                      <p>{t.noRecentRuns}</p>
-                      <button type="button" className="btn btn-ghost" onClick={() => selectSection("run")}>
-                        {t.navRun}
-                      </button>
-                    </div>
-                  )}
-                </section>
-
-                <section className="panel" aria-labelledby="verdict-title">
-                  <div className="panel-head">
-                    <h2 id="verdict-title" className="panel-title">
-                      {t.resultsTitle}
-                    </h2>
-                    {selected ? <span className={`verdict-pill ${selected.status}`}>{statusText(selected.status)}</span> : null}
-                  </div>
-                  {selected ? (
-                    <>
-                      <EvidenceGauge
-                        value={selected.scores.evidenceQuality}
-                        label={formatPercent(locale, selected.scores.evidenceQuality)}
-                        caption={t.evidenceQuality}
-                      />
-                      <p className="dash-model">
-                        <span className="mono" dir="ltr">
-                          {selected.claimedModel}
-                        </span>
-                        <span className="muted">
-                          {t.claimedFamily}: {familyLabel(selected.claimedFamily)}
-                        </span>
-                      </p>
-                      <FamilyBars families={selected.families} locale={locale} limit={3} />
-                      <button type="button" className="link-btn self-start" onClick={() => selectSection("results")}>
-                        {t.navResults}
-                      </button>
-                    </>
-                  ) : (
-                    <div className="panel-empty">
-                      <p>{t.dashNoRun}</p>
-                      <button type="button" className="btn btn-primary" onClick={() => selectSection("run")}>
-                        {t.dashQuickRun}
-                      </button>
-                    </div>
-                  )}
-                </section>
-
-                <section className="panel" aria-labelledby="providers-mini-title">
-                  <h2 id="providers-mini-title" className="panel-title">
-                    {t.navProviders}
-                  </h2>
-                  <ul className="provider-mini">
-                    {providers.map((provider) => {
-                      const conn = connections[provider.id] ?? { state: "idle" as ConnectionState, message: "" };
-                      return (
-                        <li key={provider.id}>
-                          <button type="button" className="provider-mini-row" onClick={() => selectSection("providers")}>
-                            <span className="provider-avatar" aria-hidden="true">
-                              {(provider.model.trim().charAt(0) || provider.label.trim().charAt(0) || "M").toUpperCase()}
-                            </span>
-                            <span className="provider-mini-body">
-                              <strong>{provider.label}</strong>
-                              <small className="mono" dir="ltr">
-                                {provider.baseUrl || "-"}
-                              </small>
-                            </span>
-                            <span className={`conn-chip ${conn.state}`}>
-                              {conn.state === "ok" ? t.filterConnected : conn.state === "error" ? t.filterError : t.filterUntested}
-                            </span>
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </section>
-
-                <section className="panel" aria-labelledby="system-title">
-                  <h2 id="system-title" className="panel-title">
-                    {t.systemStatus}
-                  </h2>
-                  <dl className="kv">
-                    <div>
-                      <dt>{t.configuredProviders}</dt>
-                      <dd className="mono">{formatNumber(locale, providers.length)}</dd>
-                    </div>
-                    <div>
-                      <dt>{t.filterConnected}</dt>
-                      <dd className="mono" dir="ltr">
-                        {formatNumber(locale, connectedCount)} / {formatNumber(locale, providers.length)}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>{t.sysScoring}</dt>
-                      <dd>{t.calibrationState}</dd>
-                    </div>
-                    <div>
-                      <dt>{t.datasetVersion}</dt>
-                      <dd className="mono" dir="ltr">
-                        {REFERENCE_DATASET_VERSION}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>{t.sysStorage}</dt>
-                      <dd className="mono">{formatNumber(locale, runHistory.length)}</dd>
-                    </div>
-                  </dl>
-                </section>
-
-                <section className="panel" aria-labelledby="dash-log-title">
-                  <div className="panel-head">
-                    <h2 id="dash-log-title" className="panel-title">
-                      {t.dashLiveLog}
-                    </h2>
-                    {isRunning ? <span className="live-tag">LIVE</span> : null}
-                  </div>
-                  {renderTerminal(6)}
-                </section>
-
-                <section className="panel" aria-labelledby="dash-security-title">
-                  <h2 id="dash-security-title" className="panel-title">
-                    {t.securityTitle}
-                  </h2>
-                  <p className="body-text">{t.securityBody}</p>
-                  <p className="chip-static mono">{t.localPill}</p>
-                </section>
-              </div>
-            </div>
+            <Dashboard
+              providers={providers}
+              history={runHistory}
+              assessments={assessments}
+              selected={selected}
+              connectedCount={Object.values(connections).filter((item) => item.state === "ok").length}
+              locale={locale}
+              onNavigate={selectSection}
+              onCheckUpdates={() => {
+                selectSection("updates");
+                void checkUpdates();
+              }}
+            />
           ) : null}
 
           {activeSection === "providers" ? (
-            <div className="stack" id="providers">
+            <div className="stack pg" id="providers">
               <section className="page-section" aria-labelledby="providers-title">
-                <div className="section-head">
-                  <div>
-                    <h1 id="providers-title">{t.providersTitle}</h1>
-                    <p>{t.providersIntro}</p>
+                <PageHero
+                  tone="blue"
+                  icon={<ServerStackIcon />}
+                  kicker={t.navGroupWorkspace}
+                  titleId="providers-title"
+                  title={t.providersTitle}
+                  lead={t.providersIntro}
+                  art={<ProviderOrbitVisual />}
+                >
+                  <button type="button" className="ref-primary" onClick={addProvider} disabled={isRunning}>
+                    {t.add}
+                  </button>
+                  <div className="preset-panel">
+                    <p className="preset-panel-title">{t.presetTitle}</p>
+                    <div className="preset-grid">
+                      {cloudProviderPresets().map((preset, index) => (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          className="pg-chip preset-chip"
+                          dir="ltr"
+                          style={{ animationDelay: `${-index * 0.28}s` }}
+                          disabled={isRunning}
+                          onClick={() => addProviderPreset(preset.id)}
+                        >
+                          {preset.label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                  <div className="section-actions">
-                    <button type="button" className="btn btn-ghost" onClick={loadMockDemo} disabled={isRunning}>
-                      {t.loadMock}
-                    </button>
-                    <button type="button" className="btn btn-primary" onClick={addProvider} disabled={isRunning}>
-                      {t.add}
-                    </button>
-                  </div>
-                </div>
+                </PageHero>
+
+                <section className="ref-stats" aria-label={t.configuredProviders}>
+                  <PageStat
+                    tone="blue"
+                    mono
+                    icon={<ServerStackIcon />}
+                    label={t.primaryTarget}
+                    value={providers[0]?.model.trim() || "—"}
+                    note={fill(t.statBackups, { n: formatNumber(locale, Math.max(0, providers.length - 1)) })}
+                  />
+                  <PageStat
+                    tone="green"
+                    icon={<ShieldCheckIcon />}
+                    label={t.filterConnected}
+                    value={formatNumber(locale, connectedCount)}
+                    note={
+                      testingCount > 0
+                        ? fill(t.statTesting, { n: formatNumber(locale, testingCount) })
+                        : connectedCount > 0
+                          ? fill(t.statOfTotal, { n: formatNumber(locale, providers.length) })
+                          : t.notTested
+                    }
+                    noteTone={connectedCount > 0 ? "good" : undefined}
+                    ratio={connectedCount / Math.max(1, providers.length)}
+                  />
+                  <PageStat
+                    tone="cyan"
+                    icon={<SearchScanIcon />}
+                    label={t.filterUntested}
+                    value={formatNumber(locale, untestedCount)}
+                    note={
+                      untestedCount > 0
+                        ? fill(t.statOfTotal, { n: formatNumber(locale, providers.length) })
+                        : t.statAllChecked
+                    }
+                    ratio={untestedCount / Math.max(1, providers.length)}
+                  />
+                  <PageStat
+                    tone="orange"
+                    icon={<ShieldAlertIcon />}
+                    label={t.filterError}
+                    value={formatNumber(locale, connectionErrorCount)}
+                    note={
+                      connectionErrorCount > 0
+                        ? fill(t.statOfTotal, { n: formatNumber(locale, providers.length) })
+                        : t.statNoErrors
+                    }
+                    noteTone={connectionErrorCount > 0 ? "bad" : undefined}
+                    ratio={connectionErrorCount / Math.max(1, providers.length)}
+                  />
+                </section>
 
                 <div className="chip-row" role="group" aria-label={t.filterAll}>
                   <button
@@ -2048,11 +2020,15 @@ export function App() {
                               </button>
                               <button
                                 type="button"
-                                className="icon-button danger"
+                                className={`icon-button danger${pendingDeleteId === provider.id ? " confirm-delete" : ""}`}
                                 onClick={() => removeProvider(provider.id)}
                                 disabled={providers.length === 1 || isRunning}
-                                aria-label={fill(t.removeProvider, { label: provider.label })}
-                                title={t.remove}
+                                aria-label={
+                                  pendingDeleteId === provider.id
+                                    ? fill(t.removeConfirm, { label: provider.label })
+                                    : fill(t.removeProvider, { label: provider.label })
+                                }
+                                title={pendingDeleteId === provider.id ? t.removeConfirm.replace("{label}", provider.label) : t.remove}
                               >
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                                   <path d="M6 6l12 12M18 6L6 18" strokeLinecap="round" />
@@ -2173,6 +2149,7 @@ export function App() {
                 )}
 
                 <div className="run-cta">
+                  <svg viewBox="0 0 300 150" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="pg-cta-wave" x1="0" y1="1" x2="1" y2="0"><stop stopColor="#22D3EE" stopOpacity="0"/><stop offset=".55" stopColor="#A855F7"/><stop offset="1" stopColor="#818CF8" stopOpacity=".1"/></linearGradient></defs><path d="M-20 152C75 100 138 175 318-8M-8 165C90 90 151 158 310 5M45 163C118 91 180 144 320 8M100 164C142 97 215 124 318 21" fill="none" stroke="url(#pg-cta-wave)" strokeWidth="2"/><path d="M130 160C188 95 213 114 320-12L320 160Z" fill="url(#pg-cta-wave)" opacity=".12"/></svg>
                   <div className="run-cta-copy">
                     <strong>{t.runTitle}</strong>
                     <small>{fill(t.plannedRequests, { n: formatNumber(locale, plannedRequests) })}</small>
@@ -2186,189 +2163,251 @@ export function App() {
           ) : null}
 
           {activeSection === "run" ? (
-            <div className="stack narrow" id="run">
-              <section className="run-card" aria-labelledby="run-title">
-                <div className="section-head">
-                  <div>
-                    <h1 id="run-title">{t.runTitle}</h1>
-                    <p>{t.leadRun}</p>
-                  </div>
-                  <span className="badge-mono mono" dir="ltr">
-                    {formatNumber(locale, providers.length)} × {formatNumber(locale, getProbeSuite(mode).length)} ×{" "}
+            <div className="stack pg" id="run">
+              <section className="page-section" aria-labelledby="run-title">
+                <PageHero
+                  tone="violet"
+                  icon={<PlaySolidIcon />}
+                  kicker={t.navGroupWorkspace}
+                  titleId="run-title"
+                  title={t.runTitle}
+                  lead={t.leadRun}
+                  art={<RadarScanVisual />}
+                >
+                  <span className="pg-chip mono" dir="ltr">
+                    {formatNumber(locale, providers.length)} × {formatNumber(locale, probesPerProvider)} ×{" "}
                     {formatNumber(locale, rounds)}
                   </span>
-                </div>
+                  <span className="pg-chip">{fill(t.plannedRequests, { n: formatNumber(locale, plannedRequests) })}</span>
+                </PageHero>
 
-                <p className="body-text muted">
+                <section className="ref-stats" aria-label={t.runConfigTitle}>
+                  <PageStat
+                    tone="blue"
+                    icon={<ServerStackIcon />}
+                    label={t.statPlannedRequests}
+                    value={formatNumber(locale, plannedRequests)}
+                    note={fill(t.statPerProvider, {
+                      n: formatNumber(locale, providers.length ? Math.round(plannedRequests / providers.length) : 0),
+                    })}
+                    noteTone={plannedRequests > maxRequests ? "bad" : undefined}
+                    ratio={plannedRequests / Math.max(1, maxRequests)}
+                  />
+                  <PageStat
+                    tone="green"
+                    icon={<RadarIcon />}
+                    label={t.statProbesEach}
+                    value={formatNumber(locale, probesPerProvider)}
+                    note={mode === "quick" ? t.quick : t.full}
+                  />
+                  <PageStat
+                    tone="cyan"
+                    icon={<HistoryClockIcon />}
+                    label={t.rounds}
+                    value={formatNumber(locale, rounds)}
+                    note={fill(t.statPerProvider, { n: formatNumber(locale, probesPerProvider) })}
+                  />
+                  <PageStat
+                    tone="orange"
+                    icon={<ActivityPulseIcon />}
+                    label={t.timeout}
+                    value={`${formatNumber(locale, timeoutMs / 1000)}s`}
+                    note={t.statPerRequest}
+                  />
+                </section>
+
+                <p className="run-summary body-text muted">
                   {fill(t.plannedRequests, { n: formatNumber(locale, plannedRequests) })} · {t.progressReady}
                 </p>
 
-                <fieldset className="seg">
-                  <legend className="field-label">{t.probeSuite}</legend>
-                  <label className={mode === "quick" ? "seg-opt active" : "seg-opt"}>
-                    <input type="radio" name="probe-mode" checked={mode === "quick"} onChange={() => setMode("quick")} />
-                    <span>{t.quick}</span>
-                  </label>
-                  <label className={mode === "full" ? "seg-opt active" : "seg-opt"}>
-                    <input type="radio" name="probe-mode" checked={mode === "full"} onChange={() => setMode("full")} />
-                    <span>{t.full}</span>
-                  </label>
-                </fieldset>
+                <div className="run-workbench">
+                  <div className="run-config">
+                    <div className="ref-title-line">
+                      <RadarIcon />
+                      <div>
+                        <h2>{t.runConfigTitle}</h2>
+                        <p>{t.runConfigBody}</p>
+                      </div>
+                    </div>
 
-                <div className="probe-chips" dir="ltr" aria-label={t.probeSuite}>
-                  {getProbeSuite(mode).map((probe) => (
-                    <span className="probe-chip" key={probe.id}>
-                      {probe.id}
-                    </span>
-                  ))}
-                </div>
+                    <fieldset className="seg">
+                      <legend className="field-label">{t.probeSuite}</legend>
+                      <label className={mode === "quick" ? "seg-opt active" : "seg-opt"}>
+                        <input type="radio" name="probe-mode" checked={mode === "quick"} onChange={() => setMode("quick")} />
+                        <span>{t.quick}</span>
+                      </label>
+                      <label className={mode === "full" ? "seg-opt active" : "seg-opt"}>
+                        <input type="radio" name="probe-mode" checked={mode === "full"} onChange={() => setMode("full")} />
+                        <span>{t.full}</span>
+                      </label>
+                    </fieldset>
 
-                <div className="field">
-                  <label htmlFor="timeout">
-                    {t.timeout} · <span className="mono">{formatNumber(locale, timeoutMs / 1000)}s</span>
-                  </label>
-                  <input
-                    id="timeout"
-                    className="range"
-                    type="range"
-                    min={15}
-                    max={60}
-                    step={15}
-                    value={timeoutMs / 1000}
-                    onChange={(event) => setTimeoutMs(Number(event.target.value) * 1000)}
-                  />
-                </div>
-
-                <div className="field-row">
-                  <div className="field">
-                    <label htmlFor="rounds">{t.rounds}</label>
-                    <select id="rounds" value={rounds} onChange={(event) => setRounds(Number(event.target.value))}>
-                      <option value={1}>{t.oneRound}</option>
-                      <option value={2}>{t.twoRounds}</option>
-                    </select>
-                  </div>
-                  <div className="field">
-                    <label htmlFor="max-requests">{t.maxRequests}</label>
-                    <input
-                      id="max-requests"
-                      dir="ltr"
-                      type="number"
-                      min={1}
-                      max={1000}
-                      value={maxRequests}
-                      onChange={(event) => setMaxRequests(Math.max(1, Number(event.target.value) || 1))}
-                    />
-                  </div>
-                </div>
-
-                <div className="field">
-                  <label htmlFor="token-budget">{t.tokenBudget}</label>
-                  <input
-                    id="token-budget"
-                    dir="ltr"
-                    type="number"
-                    min={0}
-                    step={1000}
-                    value={tokenBudget}
-                    onChange={(event) => setTokenBudget(Math.max(0, Number(event.target.value) || 0))}
-                  />
-                </div>
-
-                {isRunning ? (
-                  <button
-                    type="button"
-                    className="btn btn-danger btn-block"
-                    onClick={() => {
-                      cancelRef.current = true;
-                      setProgress(t.stopping);
-                    }}
-                  >
-                    {t.stop}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-block"
-                    onClick={() => void runFingerprint()}
-                    disabled={providers.length === 0}
-                  >
-                    {t.runFingerprint}
-                  </button>
-                )}
-                <p className="progress-text" role="status" aria-live="polite">
-                  {progress || t.progressReady}
-                </p>
-
-                {renderTerminal(9)}
-
-                <div className="divider" />
-
-                <div className="fallback-block">
-                  <h2>{t.fallbackButton}</h2>
-                  <p className="body-text">{providers.length < 2 ? t.fallbackHint : t.fallbackLogLabel}</p>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-block"
-                    onClick={() => void runFallbackCheck()}
-                    disabled={providers.length < 2 || isRunning || isFallbackRunning}
-                  >
-                    {isFallbackRunning ? t.fallbackChecking : t.fallbackButton}
-                  </button>
-                  {fallbackLog.length ? (
-                    <ol className="fallback-log" aria-label={t.fallbackLogLabel}>
-                      {fallbackLog.map((line, index) => (
-                        <li key={`${line}-${index}`}>{line}</li>
+                    <div className="probe-chips" dir="ltr" aria-label={t.probeSuite}>
+                      {getProbeSuite(mode).map((probe) => (
+                        <span className="probe-chip" key={probe.id}>
+                          {probe.id}
+                        </span>
                       ))}
-                    </ol>
-                  ) : null}
+                    </div>
+
+                    <div className="field">
+                      <label htmlFor="timeout">
+                        {t.timeout} · <span className="mono">{formatNumber(locale, timeoutMs / 1000)}s</span>
+                      </label>
+                      <input
+                        id="timeout"
+                        className="range"
+                        type="range"
+                        min={15}
+                        max={60}
+                        step={15}
+                        value={timeoutMs / 1000}
+                        onChange={(event) => setTimeoutMs(Number(event.target.value) * 1000)}
+                      />
+                    </div>
+
+                    <div className="field-row">
+                      <div className="field">
+                        <label htmlFor="rounds">{t.rounds}</label>
+                        <select id="rounds" value={rounds} onChange={(event) => setRounds(Number(event.target.value))}>
+                          <option value={1}>{t.oneRound}</option>
+                          <option value={2}>{t.twoRounds}</option>
+                        </select>
+                      </div>
+                      <div className="field">
+                        <label htmlFor="max-requests">{t.maxRequests}</label>
+                        <input
+                          id="max-requests"
+                          dir="ltr"
+                          type="number"
+                          min={1}
+                          max={1000}
+                          value={maxRequests}
+                          onChange={(event) => setMaxRequests(Math.max(1, Number(event.target.value) || 1))}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="field">
+                      <label htmlFor="token-budget">{t.tokenBudget}</label>
+                      <input
+                        id="token-budget"
+                        dir="ltr"
+                        type="number"
+                        min={0}
+                        step={1000}
+                        value={tokenBudget}
+                        onChange={(event) => setTokenBudget(Math.max(0, Number(event.target.value) || 0))}
+                      />
+                    </div>
+
+                    {isRunning ? (
+                      <button
+                        type="button"
+                        className="btn btn-danger btn-block"
+                        onClick={() => {
+                          cancelRef.current = true;
+                          setProgress(t.stopping);
+                        }}
+                      >
+                        {t.stop}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-block"
+                        onClick={() => void runFingerprint()}
+                        disabled={providers.length === 0}
+                      >
+                        {t.runFingerprint}
+                      </button>
+                    )}
+                    <p className="progress-text" role="status" aria-live="polite">
+                      {progress || t.progressReady}
+                    </p>
+                  </div>
+
+                  <aside className="run-monitor" aria-label={t.dashLiveLog}>
+                    <div className="run-monitor-head">
+                      <div className="ref-title-line">
+                        <ActivityPulseIcon />
+                        <h2>{t.dashLiveLog}</h2>
+                      </div>
+                      <span className={isRunning ? "live-tag" : "badge-mono mono"}>
+                        {isRunning ? t.testingConnection : formatNumber(locale, liveLog.length)}
+                      </span>
+                    </div>
+                    {renderTerminal(9)}
+
+                    <div className="divider" />
+
+                    <div className="fallback-block">
+                      <h2>{t.fallbackButton}</h2>
+                      <p className="body-text">{providers.length < 2 ? t.fallbackHint : t.fallbackLogLabel}</p>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-block"
+                        onClick={() => void runFallbackCheck()}
+                        disabled={providers.length < 2 || isRunning || isFallbackRunning}
+                      >
+                        {isFallbackRunning ? t.fallbackChecking : t.fallbackButton}
+                      </button>
+                      {fallbackLog.length ? (
+                        <ol className="fallback-log" aria-label={t.fallbackLogLabel}>
+                          {fallbackLog.map((line, index) => (
+                            <li key={`${line}-${index}`}>{line}</li>
+                          ))}
+                        </ol>
+                      ) : null}
+                    </div>
+                  </aside>
                 </div>
               </section>
             </div>
           ) : null}
 
           {activeSection === "results" ? (
-            <div className="stack" id="results">
-              <div className="section-head">
-                <div>
-                  <h1>{t.resultsTitle}</h1>
-                  <p>{t.resultsIntro}</p>
-                </div>
+            <div className="stack pg" id="results">
+              <PageHero
+                tone="green"
+                icon={<ShieldCheckIcon />}
+                kicker={t.navGroupWorkspace}
+                titleId="results-title"
+                title={t.resultsTitle}
+                lead={t.resultsIntro}
+                art={<ShieldFingerprintVisual />}
+              >
                 {assessments.length ? (
-                  <div className="section-actions">
-                    <button type="button" className="btn btn-ghost" onClick={exportMarkdown}>
+                  <>
+                    <button type="button" className="ref-file-button secondary" onClick={exportMarkdown}>
                       {t.exportMarkdown}
                     </button>
-                    <button type="button" className="btn btn-ghost" onClick={exportCsv}>
+                    <button type="button" className="ref-file-button secondary" onClick={exportCsv}>
                       {t.exportCsv}
                     </button>
-                    <button type="button" className="btn btn-ghost" onClick={() => void exportPdf()}>
+                    <button type="button" className="ref-file-button secondary" onClick={() => void exportPdf()}>
                       {t.exportPdf}
                     </button>
-                    <button type="button" className="btn btn-ghost" onClick={() => void copyJson()}>
+                    <button type="button" className="ref-file-button secondary" onClick={() => void copyJson()}>
                       {t.copyJson}
                     </button>
-                  </div>
+                  </>
                 ) : null}
-              </div>
+              </PageHero>
 
               {!assessments.length ? (
                 <div className="empty-state">
                   <div className="empty-hero">
-                    <div className="empty-orbit" aria-hidden="true">
-                      <Cube3d />
-                    </div>
+                    <ResultEmptyVisual />
                     <div className="empty-copy">
                       <p className="kicker">{t.noResultsKicker}</p>
                       <h2>{t.noResultsTitle}</h2>
                       <p className="body-text">
-                        {t.noResultsBefore} <code dir="ltr">npm run dev:mock</code>
+                        {t.noResultsBefore}
                         {t.noResultsAfter}
                       </p>
                       <div className="hero-actions">
-                        <button type="button" className="btn btn-primary" onClick={loadMockDemo}>
-                          {t.loadMock}
-                        </button>
-                        <button type="button" className="btn btn-ghost" onClick={() => selectSection("providers")}>
+                        <button type="button" className="btn btn-primary" onClick={() => selectSection("providers")}>
                           {t.navProviders}
                         </button>
                       </div>
@@ -2439,7 +2478,8 @@ export function App() {
                       label={t.kpiAvgLatency}
                       value={averageLatencyMs === null ? "-" : `${formatNumber(locale, averageLatencyMs)}ms`}
                       series={latencyValues}
-                      tone="violet"
+                      tone="amber"
+                      iconKind="clock"
                       note={t.noRunData}
                     />
                     <StatCard
@@ -2447,6 +2487,7 @@ export function App() {
                       value={reportedTokens ? formatNumber(locale, reportedTokens) : "-"}
                       series={[]}
                       tone="blue"
+                      iconKind="token"
                       note=""
                     />
                   </section>
@@ -2465,7 +2506,7 @@ export function App() {
                     ))}
                   </div>
 
-                  <article className="verdict tilt3d" aria-labelledby="verdict-card-title" onMouseMove={handleTilt} onMouseLeave={resetTilt}>
+                  <article className="verdict" aria-labelledby="verdict-card-title">
                     <div className="verdict-copy">
                       <p className="kicker">{t.claimedModel}</p>
                       <h2 id="verdict-card-title" className="claimed-model mono" dir="ltr">
@@ -2574,10 +2615,11 @@ export function App() {
                         {t.antiSpoofingTitle}
                       </h2>
                       {selected.antiSpoofing.length ? (
-                        <ul className="evidence-list">
+                        <ul className="evidence-list" dir={locale === "en" ? "ltr" : "rtl"}>
                           {selected.antiSpoofing.map((finding) => (
                             <li key={finding.id}>
-                              <strong>{finding.classification}:</strong> {finding.detail}
+                              <strong>{engineLabel(finding.classification, locale)}:</strong>{" "}
+                              {localizeEngineText(finding.detail, locale)}
                             </li>
                           ))}
                         </ul>
@@ -2593,20 +2635,140 @@ export function App() {
                       {selectedHistory.length >= 2 ? (
                         driftAlerts.length ? (
                           <ul className="evidence-list">
-                            {driftAlerts.map((alert) => (
-                              <li key={`${alert.kind}-${alert.detail}`}>
-                                <strong>{alert.kind}:</strong> {alert.detail}
-                              </li>
-                            ))}
+                            {driftAlerts.map((alert) => {
+                              const previous = selectedHistory[selectedHistory.length - 2]!;
+                              const current = selectedHistory[selectedHistory.length - 1]!;
+                              return (
+                                <li key={`${alert.kind}-${alert.detail}`}>
+                                  <strong>{engineLabel(alert.kind, locale)}:</strong> {driftDetail(alert, previous, current)}
+                                </li>
+                              );
+                            })}
                           </ul>
                         ) : (
-                          <p className="body-text muted">{t.noAntiSpoofing}</p>
+                          <p className="body-text muted">{t.driftNoAlerts}</p>
                         )
                       ) : (
                         <p className="body-text muted">{t.driftNoData}</p>
                       )}
                     </section>
                   </div>
+
+                  <div className="analysis-grid">
+                    <section className="panel" aria-labelledby="consensus-title">
+                      <h2 id="consensus-title" className="panel-title">
+                        {t.consensusTitle}
+                      </h2>
+                      {selected.consensus ? (
+                        <>
+                          <p className="body-text" dir={locale === "en" ? "ltr" : "rtl"}>
+                            <strong>{engineLabel(selected.consensus.stance, locale)}</strong> (
+                            {engineLabel(selected.consensus.agreement, locale)}):{" "}
+                            {localizeEngineText(selected.consensus.summary, locale)}
+                          </p>
+                          <ul className="evidence-list" dir={locale === "en" ? "ltr" : "rtl"}>
+                            {selected.consensus.engines.map((engine) => (
+                              <li key={engine.engine}>
+                                <strong>
+                                  {engineLabel(engine.engine, locale)} ({engineLabel(engine.stance, locale)}):
+                                </strong>{" "}
+                                {localizeEngineText(engine.detail, locale)}
+                              </li>
+                            ))}
+                            {selected.consensus.conflicts.map((conflict, index) => (
+                              <li key={`${index}-${conflict}`}>
+                                <strong>{locale === "en" ? "conflict" : "تضاد"}:</strong>{" "}
+                                {localizeEngineText(conflict, locale)}
+                              </li>
+                            ))}
+                          </ul>
+                        </>
+                      ) : (
+                        <p className="body-text muted">{t.noEvidence}</p>
+                      )}
+                    </section>
+
+                    <section className="panel" aria-labelledby="routing-title">
+                      <h2 id="routing-title" className="panel-title">
+                        {t.routingTitle}
+                      </h2>
+                      {selected.routing ? (
+                        <>
+                          <p className="body-text">
+                            <strong>{engineLabel(selected.routing.classification, locale)}</strong>
+                          </p>
+                          <p className="body-text muted">{localizeEngineText(selected.routing.note, locale)}</p>
+                          {selected.routing.findings.length ? (
+                            <ul className="evidence-list" dir={locale === "en" ? "ltr" : "rtl"}>
+                              {selected.routing.findings.map((finding) => (
+                                <li key={`${finding.kind}-${finding.detail}`}>
+                                  <strong>{engineLabel(finding.kind, locale)}:</strong>{" "}
+                                  {localizeEngineText(finding.detail, locale)}
+                                </li>
+                              ))}
+                            </ul>
+                          ) : null}
+                        </>
+                      ) : (
+                        <p className="body-text muted">{t.noEvidence}</p>
+                      )}
+                    </section>
+                  </div>
+
+                  <section className="panel" aria-labelledby="explanation-title">
+                    <h2 id="explanation-title" className="panel-title">
+                      {t.explanationTitle}
+                    </h2>
+                    {selected.explanation ? (
+                      <>
+                        {selected.dna ? (
+                          <p className="body-text muted" dir={locale === "en" ? "ltr" : "rtl"}>
+                            DNA {selected.dna.dnaId} · {selected.dna.dnaVersion} ·{" "}
+                            {engineLabel(selected.dna.dataQuality, locale)} ·{" "}
+                            {locale === "en" ? "suite" : "مجموعه"} {selected.dna.probeSuiteVersion}
+                          </p>
+                        ) : null}
+                        {selected.explanation.supportingEvidence.length ? (
+                          <>
+                            <p className="body-text">
+                              <strong>{t.supportingEvidence}</strong>
+                            </p>
+                            <ul className="evidence-list" dir={locale === "en" ? "ltr" : "rtl"}>
+                              {selected.explanation.supportingEvidence.slice(0, 8).map((item) => localizeAnalysisItem(item)).map((item, index) => (
+                                  <li key={`${index}-${item}`}>{item}</li>
+                                ))}
+                            </ul>
+                          </>
+                        ) : null}
+                        {selected.explanation.opposingEvidence.length ? (
+                          <>
+                            <p className="body-text">
+                              <strong>{t.opposingEvidence}</strong>
+                            </p>
+                            <ul className="evidence-list" dir={locale === "en" ? "ltr" : "rtl"}>
+                              {selected.explanation.opposingEvidence.slice(0, 8).map((item) => localizeAnalysisItem(item)).map((item, index) => (
+                                  <li key={`${index}-${item}`}>{item}</li>
+                                ))}
+                            </ul>
+                          </>
+                        ) : null}
+                        {selected.explanation.missingData.length ? (
+                          <>
+                            <p className="body-text">
+                              <strong>{t.missingDataTitle}</strong>
+                            </p>
+                            <ul className="evidence-list" dir={locale === "en" ? "ltr" : "rtl"}>
+                              {selected.explanation.missingData.map((item) => localizeAnalysisItem(item)).map((item, index) => (
+                                  <li key={`${index}-${item}`}>{item}</li>
+                                ))}
+                            </ul>
+                          </>
+                        ) : null}
+                      </>
+                    ) : (
+                      <p className="body-text muted">{t.noEvidence}</p>
+                    )}
+                  </section>
 
                   {assessments.length > 1 ? (
                     <section className="panel" aria-labelledby="compare-title">
@@ -2707,120 +2869,124 @@ export function App() {
           ) : null}
 
           {activeSection === "updates" ? (
-            <div className="stack narrow" id="updates">
-              <section className="run-card" aria-labelledby="updates-title">
-                <div className="section-head">
-                  <div>
-                    <h1 id="updates-title">{t.updatesTitle}</h1>
-                    <p className="body-text">{t.updatesIntro}</p>
-                  </div>
-                  <span className="badge-mono mono" dir="ltr">
-                    {APP_VERSION}
-                  </span>
-                </div>
-
-                <dl className="kv">
-                  <div>
-                    <dt>{t.officialRepository}</dt>
-                    <dd className="mono" dir="ltr">
-                      {githubRepository || GITHUB_REPOSITORY}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>{t.currentVersion}</dt>
-                    <dd className="mono" dir="ltr">
-                      {APP_VERSION}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>{t.datasetVersion}</dt>
-                    <dd className="mono" dir="ltr">
-                      {REFERENCE_DATASET_VERSION}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>{t.sysScoring}</dt>
-                    <dd>{t.calibrationState}</dd>
-                  </div>
-                </dl>
-
-                <button
-                  type="button"
-                  className="btn btn-primary btn-block"
-                  onClick={() => void checkUpdates()}
-                  disabled={isCheckingUpdates}
-                >
+            <div className="stack pg" id="updates">
+              <PageHero
+                tone="violet"
+                icon={<HistoryClockIcon />}
+                kicker={t.navGroupSystem}
+                titleId="updates-title"
+                title={t.updatesTitle}
+                lead={t.updatesIntro}
+                art={<UpdateOrbitVisual />}
+              >
+                <button type="button" className="ref-primary" onClick={() => void checkUpdates()} disabled={isCheckingUpdates}>
                   {isCheckingUpdates ? t.checkingUpdates : t.checkUpdates}
                 </button>
+                <span className="pg-chip mono" dir="ltr">v{APP_VERSION}</span>
+              </PageHero>
 
-                {updateNotice ? (
-                  <div className="alert success" role="status">
-                    {updateNotice}
-                  </div>
-                ) : null}
-                {updateError ? (
-                  <div className="alert error" role="alert">
-                    {updateError}
-                  </div>
-                ) : null}
-                {updateInfo?.updateAvailable ? (
-                  <div className="update-available" role="status">
-                    <strong>
-                      {fill(t.updateAvailable, {
-                        latest: updateInfo.latestVersion,
-                        current: updateInfo.currentVersion,
-                      })}
-                    </strong>
-                    <span>{updateInfo.releaseName}</span>
-                    <div className="hero-actions">
-                      <a className="btn btn-primary" href={updateInfo.downloadUrl} target="_blank" rel="noreferrer">
-                        {t.downloadUpdate}
-                      </a>
-                      <a className="btn btn-ghost" href={updateInfo.releaseUrl} target="_blank" rel="noreferrer">
-                        {t.viewRelease}
-                      </a>
+              <div className="update-layout">
+                <section className="update-hero" aria-labelledby="updates-title">
+                  <div className="update-version-row">
+                    <span className="update-mark" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
+                        <path d="M20 11a8 8 0 1 0 2 5M20 4v7h-7" strokeLinecap="round" strokeLinejoin="round" />
+                        <path d="M12 8v4l2.5 1.5" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                    </span>
+                    <div>
+                      <p className="kicker">{t.currentVersion}</p>
+                      <h2 className="update-version mono" dir="ltr">{APP_VERSION}</h2>
                     </div>
                   </div>
-                ) : null}
 
-                <div className="divider" />
+                  <p className="update-state" role={updateError ? "alert" : "status"} aria-live="polite">
+                    {isCheckingUpdates
+                      ? t.checkingUpdates
+                      : updateError ||
+                        updateNotice ||
+                        (updateInfo?.updateAvailable
+                          ? fill(t.updateAvailable, {
+                              latest: updateInfo.latestVersion,
+                              current: updateInfo.currentVersion,
+                            })
+                          : t.updatesNotChecked)}
+                  </p>
 
-                <details className="advanced-repo">
-                  <summary>{t.advancedRepository}</summary>
-                  <div className="field">
-                    <label htmlFor="github-repository">{t.githubRepository}</label>
-                    <input
-                      id="github-repository"
-                      dir="ltr"
-                      value={githubRepository}
-                      onChange={(event) => {
-                        setGithubRepository(event.target.value);
-                        if (event.target.value.trim()) {
-                          writeStorage("modelmirage-github-repo", event.target.value);
-                        } else {
-                          removeStorage("modelmirage-github-repo");
-                        }
-                        setUpdateInfo(null);
-                        setUpdateNotice("");
-                        setUpdateError("");
-                      }}
-                      placeholder="owner/model-mirage"
-                      autoComplete="off"
-                      spellCheck={false}
-                    />
-                  </div>
-                </details>
+                  {updateInfo?.updateAvailable ? (
+                    <div className="update-available" role="status">
+                      <strong>{updateInfo.releaseName}</strong>
+                      <span className="mono" dir="ltr">{updateInfo.latestVersion}</span>
+                      <div className="hero-actions">
+                        <a className="btn btn-primary" href={updateInfo.downloadUrl} target="_blank" rel="noreferrer">
+                          {t.downloadUpdate}
+                        </a>
+                        <a className="btn btn-ghost" href={updateInfo.releaseUrl} target="_blank" rel="noreferrer">
+                          {t.viewRelease}
+                        </a>
+                      </div>
+                    </div>
+                  ) : null}
+                </section>
 
-                <p className="body-text muted">{t.securityBody}</p>
-              </section>
+                <section className="panel update-meta" aria-label={t.systemStatus}>
+                  <h2 className="panel-title">{t.systemStatus}</h2>
+                  <dl className="kv">
+                    <div>
+                      <dt>{t.officialRepository}</dt>
+                      <dd className={githubRepository === GITHUB_REPOSITORY_PLACEHOLDER ? "muted" : "mono"} dir="ltr">
+                        {githubRepository === GITHUB_REPOSITORY_PLACEHOLDER
+                          ? t.updateNotConfigured
+                          : githubRepository || t.updateNotConfigured}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>{t.datasetVersion}</dt>
+                      <dd className="mono" dir="ltr">{REFERENCE_DATASET_VERSION}</dd>
+                    </div>
+                    <div>
+                      <dt>{t.sysScoring}</dt>
+                      <dd>{t.calibrationState}</dd>
+                    </div>
+                  </dl>
+
+                  <details className="advanced-repo">
+                    <summary>{t.advancedRepository}</summary>
+                    <div className="field">
+                      <label htmlFor="github-repository">{t.githubRepository}</label>
+                      <input
+                        id="github-repository"
+                        dir="ltr"
+                        value={githubRepository}
+                        onChange={(event) => {
+                          setGithubRepository(event.target.value);
+                          if (event.target.value.trim()) {
+                            writeStorage("modelmirage-github-repo", event.target.value);
+                          } else {
+                            removeStorage("modelmirage-github-repo");
+                          }
+                          setUpdateInfo(null);
+                          setUpdateNotice("");
+                          setUpdateError("");
+                        }}
+                        placeholder="owner/model-mirage"
+                        autoComplete="off"
+                        spellCheck={false}
+                      />
+                    </div>
+                  </details>
+
+                  <p className="body-text muted">{t.securityBody}</p>
+                </section>
+              </div>
             </div>
           ) : null}
         </main>
 
-        <footer className="foot">
+        {activeSection !== "dashboard" ? <footer className="foot">
           <span>{t.footerSecurity}</span>
           <span>{t.footerScores}</span>
-        </footer>
+        </footer> : null}
       </div>
     </div>
   );

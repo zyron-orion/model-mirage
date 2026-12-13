@@ -11,8 +11,8 @@ function usage(): string {
     "ModelMirage",
     "",
     "Usage:",
-    "  model-mirage inspect --base-url https://provider.example/v1 --model endpoint-model-id [--claimed-model claimed-model] [--api-key KEY] [--quick|--full] [--rounds 1-5] [--format markdown|json|csv] [--output report.md]",
-    "  model-mirage inspect --config providers.json [--quick|--full] [--rounds 1-5] [--format markdown|json|csv]",
+    "  model-mirage inspect --base-url https://provider.example/v1 --model endpoint-model-id [--claimed-model claimed-model] [--api-key KEY] [--quick|--full] [--rounds 1-5] [--max-requests N] [--format markdown|json|csv] [--output report.md]",
+    "  model-mirage inspect --config providers.json [--quick|--full] [--rounds 1-5] [--max-requests N] [--format markdown|json|csv]",
     "",
     "Environment fallback: MODEL_MIRAGE_BASE_URL, MODEL_MIRAGE_MODEL, MODEL_MIRAGE_API_KEY, MODEL_MIRAGE_CLAIMED_MODEL",
     "Prefer the environment variable over --api-key so the key does not appear in shell history.",
@@ -37,7 +37,11 @@ async function main(): Promise<number> {
   const assessments = [];
 
   for (const provider of providers) {
-    const executions = await runFingerprint(provider, probes, { timeoutMs: options.timeoutMs, rounds: options.rounds });
+    const executions = await runFingerprint(provider, probes, {
+      timeoutMs: options.timeoutMs,
+      rounds: options.rounds,
+      maxRequests: options.maxRequests,
+    });
     assessments.push(assessProvider(provider, executions));
   }
 
@@ -54,7 +58,13 @@ async function main(): Promise<number> {
   return anySuccess ? 0 : 2;
 }
 
-main().catch((error: unknown) => {
-  console.error(error instanceof Error ? error.message : String(error));
-  process.exitCode = 1;
-});
+main()
+  .then((code) => {
+    // Propagate the run result: 0 = at least one probe succeeded, 2 = none did.
+    // Returning the code from main() without assigning it made every run exit 0.
+    process.exitCode = code;
+  })
+  .catch((error: unknown) => {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exitCode = 1;
+  });
