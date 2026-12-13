@@ -8,6 +8,9 @@ import { buildAdaptiveSuite } from "../src/fingerprint/adaptive";
 import { compareSnapshots, createSnapshot, type DriftAlert, type RunSnapshot } from "../src/fingerprint/drift";
 import { REFERENCE_DATASET_VERSION } from "../src/reference/profiles";
 import { PROVIDER_PRESETS, cloudProviderPresets, getProviderPreset } from "../src/reference/providerPresets";
+import { validateProviderUrl } from "../src/security/urlPolicy";
+import { compareBenchmarks } from "../src/benchmark/benchmark";
+import { computeProviderTrust } from "../src/intelligence/providerTrust";
 import { engineLabel, localizeEngineText } from "./engineText";
 import { Dashboard } from "./Dashboard";
 import { BrandMarkM } from "./components/Visuals";
@@ -80,6 +83,7 @@ const STRINGS = {
     probeSuite: "Probe suite",
     quick: "Quick · 8 probes",
     full: "Full · 16 probes",
+    stress: "Stress Lab · 12 probes",
     timeout: "Request timeout",
     timeout15: "15 seconds",
     timeout30: "30 seconds",
@@ -121,6 +125,21 @@ const STRINGS = {
     evidence: "Evidence",
     noEvidence: "No family-specific evidence was collected in this run.",
     compareTitle: "Provider comparison",
+    benchmarkTitle: "Benchmark comparison",
+    bmSuccess: "Successful",
+    bmTokensPerSec: "Tokens/s",
+    bmErrorRate: "Error rate",
+    bmJson: "JSON",
+    bmInstruction: "Instruction",
+    bmFunction: "Function calling",
+    bmQuality: "Quality",
+    trustTitle: "Provider trust",
+    trustSummary: "Score {score}/100 ({confidence} confidence) from {ok}/{total} successful probes across {runs} stored run(s); {alerts} drift alert(s).",
+    trustCompatibility: "Claimed compatibility",
+    trustReliability: "Reliability",
+    trustEvidence: "Evidence strength",
+    trustLatencyStability: "Latency stability",
+    trustConsistency: "Behavioral consistency",
     family: "Family",
     probeExecutions: "Probe executions",
     probe: "Probe",
@@ -332,6 +351,7 @@ const STRINGS = {
     probeSuite: "مجموعه تست‌ها",
     quick: "سریع · 8 تست",
     full: "کامل · 16 تست",
+    stress: "آزمایشگاه استرس · 12 تست",
     timeout: "مهلت هر درخواست",
     timeout15: "۱۵ ثانیه",
     timeout30: "۳۰ ثانیه",
@@ -371,6 +391,21 @@ const STRINGS = {
     evidence: "شواهد",
     noEvidence: "در این اجرا شاهد مشخصی برای یک خانواده جمع‌آوری نشد.",
     compareTitle: "مقایسه پروایدرها",
+    benchmarkTitle: "مقایسه بنچمارک",
+    bmSuccess: "موفق",
+    bmTokensPerSec: "توکن/ثانیه",
+    bmErrorRate: "نرخ خطا",
+    bmJson: "JSON",
+    bmInstruction: "پیروی از دستور",
+    bmFunction: "فراخوانی تابع",
+    bmQuality: "کیفیت",
+    trustTitle: "اعتماد به پروایدر",
+    trustSummary: "امتیاز {score} از ۱۰۰ (اطمینان {confidence}) از {ok} از {total} کاوش موفق در {runs} اجرای ذخیره‌شده؛ {alerts} هشدار تغییر رفتار.",
+    trustCompatibility: "سازگاری با ادعا",
+    trustReliability: "پایداری سرویس",
+    trustEvidence: "قدرت شواهد",
+    trustLatencyStability: "ثبات تأخیر",
+    trustConsistency: "ثبات رفتاری",
     family: "خانواده",
     probeExecutions: "نتایج تست‌ها",
     probe: "تست",
@@ -921,7 +956,7 @@ export function App() {
     const timer = setTimeout(() => setPendingDeleteId(null), 3500);
     return () => clearTimeout(timer);
   }, [pendingDeleteId]);
-  const [mode, setMode] = useState<"quick" | "full">("full");
+  const [mode, setMode] = useState<"quick" | "full" | "stress">("full");
   const [rounds, setRounds] = useState(2);
   const [providerQuery, setProviderQuery] = useState("");
   const [maxRequests, setMaxRequests] = useState(200);
@@ -1026,6 +1061,11 @@ export function App() {
     selectedHistory.length >= 2
       ? compareSnapshots(selectedHistory[selectedHistory.length - 2]!, selectedHistory[selectedHistory.length - 1]!)
       : [];
+  const benchmark = useMemo(() => compareBenchmarks(assessments), [assessments]);
+  const selectedTrust = useMemo(
+    () => (selected ? computeProviderTrust(selected, runHistory) : null),
+    [selected, runHistory],
+  );
   const comparisonFamilies = useMemo(() => {
     const ids = new Set<FamilyId>();
     for (const assessment of assessments) {
@@ -1212,6 +1252,10 @@ export function App() {
         if (!["http:", "https:"].includes(url.protocol)) {
           return fill(t.baseUrlInvalidProtocol, { label: provider.label });
         }
+        // Even in the GUI, cloud-metadata and credential-embedded URLs are
+        // blocked; LAN endpoints the user typed deliberately are allowed.
+        const urlIssue = validateProviderUrl(provider.baseUrl.trim(), { allowPrivate: true });
+        if (urlIssue) return `${fill(t.baseUrlInvalid, { label: provider.label })} ${urlIssue}`;
       } catch {
         return fill(t.baseUrlInvalid, { label: provider.label });
       }
@@ -2198,7 +2242,7 @@ export function App() {
                     icon={<RadarIcon />}
                     label={t.statProbesEach}
                     value={formatNumber(locale, probesPerProvider)}
-                    note={mode === "quick" ? t.quick : t.full}
+                    note={mode === "quick" ? t.quick : mode === "stress" ? t.stress : t.full}
                   />
                   <PageStat
                     tone="cyan"
@@ -2239,6 +2283,10 @@ export function App() {
                       <label className={mode === "full" ? "seg-opt active" : "seg-opt"}>
                         <input type="radio" name="probe-mode" checked={mode === "full"} onChange={() => setMode("full")} />
                         <span>{t.full}</span>
+                      </label>
+                      <label className={mode === "stress" ? "seg-opt active" : "seg-opt"}>
+                        <input type="radio" name="probe-mode" checked={mode === "stress"} onChange={() => setMode("stress")} />
+                        <span>{t.stress}</span>
                       </label>
                     </fieldset>
 
@@ -2770,6 +2818,45 @@ export function App() {
                     )}
                   </section>
 
+                  {selectedTrust ? (
+                    <section className="panel" aria-labelledby="trust-title">
+                      <h2 id="trust-title" className="panel-title">
+                        {t.trustTitle}
+                      </h2>
+                      <p className="body-text">
+                        {selectedTrust.score === null
+                          ? t.noEvidence
+                          : fill(t.trustSummary, {
+                              score: formatNumber(locale, selectedTrust.score),
+                              confidence: selectedTrust.confidence,
+                              ok: formatNumber(locale, selectedTrust.successfulProbes),
+                              total: formatNumber(locale, selectedTrust.totalProbes),
+                              runs: formatNumber(locale, selectedTrust.historyRuns),
+                              alerts: formatNumber(locale, selectedTrust.driftAlertCount),
+                            })}
+                      </p>
+                      <ul className="evidence-list" dir={locale === "en" ? "ltr" : "rtl"}>
+                        {(
+                          [
+                            ["claimedCompatibility", t.trustCompatibility],
+                            ["reliability", t.trustReliability],
+                            ["evidenceStrength", t.trustEvidence],
+                            ["latencyStability", t.trustLatencyStability],
+                            ["behavioralConsistency", t.trustConsistency],
+                          ] as const
+                        ).map(([key, label]) => {
+                          const component = selectedTrust.components[key];
+                          return (
+                            <li key={key}>
+                              <strong>{label}:</strong>{" "}
+                              {component.value === null ? t.insufficientEvidence : formatPercent(locale, component.value)}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </section>
+                  ) : null}
+
                   {assessments.length > 1 ? (
                     <section className="panel" aria-labelledby="compare-title">
                       <h2 id="compare-title" className="panel-title">
@@ -2802,6 +2889,49 @@ export function App() {
                           </tbody>
                         </table>
                       </div>
+                    </section>
+                  ) : null}
+
+                  {assessments.length > 1 ? (
+                    <section className="panel" aria-labelledby="benchmark-title">
+                      <h2 id="benchmark-title" className="panel-title">
+                        {t.benchmarkTitle}
+                      </h2>
+                      <div className="table-wrap">
+                        <table>
+                          <thead>
+                            <tr>
+                              <th>{t.provider}</th>
+                              <th>{t.bmSuccess}</th>
+                              <th>{t.latency}</th>
+                              <th>{t.bmTokensPerSec}</th>
+                              <th>{t.bmErrorRate}</th>
+                              <th>{t.bmJson}</th>
+                              <th>{t.bmInstruction}</th>
+                              <th>{t.bmFunction}</th>
+                              <th>{t.bmQuality}</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {benchmark.providers.map((row) => (
+                              <tr key={row.providerId}>
+                                <th scope="row">{row.providerLabel}</th>
+                                <td>
+                                  {formatNumber(locale, row.successfulProbes)} / {formatNumber(locale, row.totalProbes)}
+                                </td>
+                                <td>{row.avgLatencyMs === null ? "—" : `${formatNumber(locale, Math.round(row.avgLatencyMs))}ms`}</td>
+                                <td>{row.tokensPerSecond === null ? "—" : formatNumber(locale, row.tokensPerSecond, 1)}</td>
+                                <td>{row.errorRate === null ? "—" : formatPercent(locale, row.errorRate)}</td>
+                                <td>{row.jsonAccuracy === null ? "—" : formatPercent(locale, row.jsonAccuracy)}</td>
+                                <td>{row.instructionFollowing === null ? "—" : formatPercent(locale, row.instructionFollowing)}</td>
+                                <td>{row.functionCalling === null ? "—" : formatPercent(locale, row.functionCalling)}</td>
+                                <td>{row.qualityScore === null ? "—" : formatPercent(locale, row.qualityScore)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      <p className="body-text muted">{localizeEngineText(benchmark.note, locale)}</p>
                     </section>
                   ) : null}
 

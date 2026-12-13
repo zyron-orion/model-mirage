@@ -93,7 +93,7 @@ export function buildExplanation(input: ExplanationInput): VerificationExplanati
   if (!successful.some((item) => item.rawModel)) missingData.push("Returned-model metadata was absent from all successful probes.");
   if (!successful.some((item) => item.usage?.totalTokens !== undefined)) missingData.push("Token-usage metadata was not reported.");
   if (!executions.some((item) => item.category === "json")) missingData.push("No structured-output (JSON) probe ran.");
-  const repeatedNumbers = new Set(executions.map((item) => item.probeId.replace(/-r\d+$/i, "")));
+  const repeatedNumbers = new Set(executions.map((item) => item.probeId.replace(/-(?:r\d+|adv-\d+)$/i, "")));
   if (executions.length === repeatedNumbers.size) {
     missingData.push("No repeated probes ran, so consistency across rounds is unobserved.");
   }

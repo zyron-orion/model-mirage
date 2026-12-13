@@ -38,6 +38,13 @@ For a cloud provider, the request to that provider is online by definition. Stor
 - `src/fingerprint/openSet.ts` - Unknown Model Discovery (open-set rejection, pending-review candidates).
 - `src/fingerprint/stressProbes.ts` - bounded Stress & Robustness Lab suite, run through the same runner.
 - `src/evaluation/metrics.ts` - pure scientific metrics (confusion, Brier, ECE, ROC-AUC, unknown rejection) and split-leakage guard.
+- `src/reference/fingerprintDatabase.ts` - versioned reference fingerprint profiles with provenance/validation rules, JSON import/export, file persistence, and legacy-seed migration (statuses stay experimental until real samples exist).
+- `src/benchmark/benchmark.ts` - Benchmark Lab metrics computed from observed executions (latency, tokens/s, error rate, JSON/instruction/function rates, optional caller-priced cost).
+- `src/intelligence/providerTrust.ts` - transparent Provider Trust Score with per-component values and evidence confidence.
+- `src/monitoring/monitor.ts` - baseline drift evaluation, alert records, schedule planning, and webhook delivery (no secrets in payloads).
+- `src/fingerprint/adversarial.ts` - deterministic equivalent-prompt variants and cross-variant consistency analysis.
+- `src/security/urlPolicy.ts` - SSRF URL policy (metadata endpoints always blocked, private LAN opt-in); adapters also use `redirect: "error"` and bounded response reads.
+- `src/sdk/client.ts` - TypeScript SDK facade (`inspectProvider`, `inspectProviders`, baseline assessment) over the same engine the CLI/GUI use.
 - `src/report.ts` - Markdown report rendering.
 - `src/cli.ts` - local CLI entry point.
 

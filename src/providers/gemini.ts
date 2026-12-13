@@ -1,6 +1,6 @@
 import type { Probe, ProbeExecution, ProviderConfig } from "../types.js";
 import { classifyHttpError, classifyThrownError, redactSecrets } from "./errors.js";
-import { collectSafeHeaders } from "./httpClient.js";
+import { collectSafeHeaders, readJsonLimited, readTextLimited } from "./httpClient.js";
 import type { ExecuteOptions } from "./openAiCompatible.js";
 
 export function buildGeminiGenerateContentUrl(baseUrl: string, model: string): string {
@@ -69,12 +69,13 @@ export async function executeGeminiProbe(
             maxOutputTokens,
           },
         }),
+        redirect: "error",
         signal: controller.signal,
       });
       const latencyMs = Date.now() - startedAt;
 
       if (!response.ok) {
-        const bodyText = await response.text().catch(() => "");
+        const bodyText = await readTextLimited(response).catch(() => "");
         return {
           probeId: probe.id,
           category: probe.category,
@@ -89,7 +90,7 @@ export async function executeGeminiProbe(
         };
       }
 
-      const data = (await response.json()) as unknown;
+      const data = (await readJsonLimited(response)) as unknown;
       const root = data as Record<string, unknown>;
       const candidates = Array.isArray(root.candidates) ? root.candidates : [];
       const first = candidates[0] as Record<string, unknown> | undefined;

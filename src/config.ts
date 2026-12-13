@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import type { ProviderConfig } from "./types.js";
+import { allowPrivateUrlsFromEnv, assertSafeProviderUrl } from "./security/urlPolicy.js";
 
 export interface CliOptions {
   command: string;
@@ -8,11 +9,12 @@ export interface CliOptions {
   apiKey?: string;
   claimedModel?: string;
   configPath?: string;
-  mode: "quick" | "full";
+  mode: "quick" | "full" | "stress";
   json: boolean;
   format: "markdown" | "json" | "csv";
   rounds: number;
   maxRequests?: number;
+  failOnMismatch?: boolean;
   output?: string;
   timeoutMs: number;
 }
@@ -73,11 +75,12 @@ export function parseArgs(argv: string[]): CliOptions {
       valueAfter(rest, "--model") ??
       process.env.MODEL_MIRAGE_MODEL,
     configPath: valueAfter(rest, "--config"),
-    mode: rest.includes("--full") ? "full" : "quick",
+    mode: rest.includes("--stress") ? "stress" : rest.includes("--full") ? "full" : "quick",
     json: format === "json",
     format,
     rounds,
     maxRequests,
+    failOnMismatch: rest.includes("--fail-on-mismatch"),
     output: valueAfter(rest, "--output"),
     timeoutMs,
   };
@@ -100,6 +103,7 @@ function normalizeProvider(raw: unknown, index: number): ProviderConfig {
       `Provider at index ${index} is missing the model id sent to the endpoint. "unknown" is not a usable model id.`,
     );
   }
+  assertSafeProviderUrl(baseUrl, { allowPrivate: allowPrivateUrlsFromEnv() });
   const protocol =
     item.protocol === "anthropic" || item.protocol === "gemini" || item.protocol === "openai-compatible"
       ? item.protocol
@@ -147,6 +151,7 @@ export async function resolveProviders(options: CliOptions): Promise<ProviderCon
       "Missing --model: the model id sent to the endpoint is required. --claimed-model stays optional and defaults to the model id.",
     );
   }
+  assertSafeProviderUrl(options.baseUrl, { allowPrivate: allowPrivateUrlsFromEnv() });
 
   return [
     {

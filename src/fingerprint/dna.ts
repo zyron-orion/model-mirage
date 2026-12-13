@@ -40,7 +40,7 @@ function distribution(values: number[]): DnaDistribution {
 }
 
 export function baseProbeIdOf(probeId: string): string {
-  return probeId.replace(/-r\d+$/i, "");
+  return probeId.replace(/-(?:r\d+|adv-\d+)$/i, "");
 }
 
 function rate(numerator: number, denominator: number): number | null {

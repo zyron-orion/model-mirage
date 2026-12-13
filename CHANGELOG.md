@@ -1,0 +1,39 @@
+# Changelog
+
+All notable changes to ModelMirage are documented here.
+Versioning follows the tags in `package.json` / `src/version.ts`.
+
+## [0.1.5] - 2026-12-13
+
+### Added
+
+- Reference fingerprint database (`src/reference/fingerprintDatabase.ts`):
+  versioned profiles with provenance and validation rules, CRUD, JSON
+  import/export, file persistence, and legacy seed migration. Seed data
+  stays explicitly unvalidated with zero samples.
+- Benchmark Lab metrics (`src/benchmark/benchmark.ts`) computed from observed
+  executions, with caller-supplied pricing only for cost estimates.
+- Provider Trust Score with component breakdown and evidence confidence
+  (`src/intelligence/providerTrust.ts`); null when there is no evidence.
+- Monitoring core (`src/monitoring/monitor.ts`): baseline drift alerts
+  (including token-usage change), timeline ordering, schedule planning, and
+  webhook delivery without secrets in payloads.
+- Adversarial testing (`src/fingerprint/adversarial.ts`): deterministic
+  equivalent-prompt variants and cross-variant inconsistency analysis.
+- Advanced probes with full metadata (long-context retrieval, simulated
+  multi-turn, text-simulated function calling, benign-refusal check) and new
+  `function_calling` / `long_context` probe categories.
+- Stress Lab is now selectable in the GUI run page and via CLI `--stress`.
+- SSRF URL policy (`src/security/urlPolicy.ts`): metadata endpoints and
+  credential-embedded URLs blocked, private LAN requires explicit opt-in;
+  adapters refuse redirects and cap response size.
+- TypeScript SDK facade (`src/sdk/client.ts`) and CLI `--fail-on-mismatch`
+  exit code 3 for CI gating.
+- Results page: Provider Trust panel and Benchmark comparison table driven
+  by the same core computations.
+
+### Notes
+
+- Calibrated probabilities remain unavailable (`null`) until a labeled
+  reference dataset is collected and validated; similarity scores stay
+  explicitly experimental.

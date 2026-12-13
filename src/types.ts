@@ -26,7 +26,9 @@ export type ProbeCategory =
   | "coding"
   | "instruction"
   | "multilingual"
-  | "knowledge";
+  | "knowledge"
+  | "function_calling"
+  | "long_context";
 
 export interface Probe {
   id: string;
@@ -47,6 +49,16 @@ export interface Probe {
   expectedPattern?: string;
   /** Markers that must not appear; their presence fails the probe. */
   forbiddenContains?: string[];
+  /** Human-readable probe name, distinct from the stable id. */
+  name?: string;
+  /** What behavior this probe is designed to measure. */
+  description?: string;
+  /** How the observed answer is judged (markers, pattern, exactness, human review). */
+  evaluation?: string;
+  /** Provider capabilities this probe needs (for example "tool_calling" or "long_context"). */
+  requiredCapabilities?: string[];
+  /** Known limits of interpreting this probe's result. */
+  limitations?: string[];
   temperature?: number;
   topP?: number;
 }

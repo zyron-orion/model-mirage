@@ -1,10 +1,11 @@
 import type { Probe } from "../types.js";
+import { STRESS_PROBES } from "./stressProbes.js";
 
 /**
  * Version identifier recorded in DNA profiles and reports so a run can be
  * reproduced against the exact suite definition that produced it.
  */
-export const PROBE_SUITE_VERSION = "probes-2026-12-12.2";
+export const PROBE_SUITE_VERSION = "probes-2026-12-13.3";
 
 export const QUICK_PROBES: Probe[] = [
   {
@@ -135,6 +136,9 @@ export const FULL_PROBES: Probe[] = [
   },
 ];
 
-export function getProbeSuite(mode: "quick" | "full"): Probe[] {
+export type ProbeSuiteMode = "quick" | "full" | "stress";
+
+export function getProbeSuite(mode: ProbeSuiteMode): Probe[] {
+  if (mode === "stress") return STRESS_PROBES;
   return mode === "full" ? FULL_PROBES : QUICK_PROBES;
 }

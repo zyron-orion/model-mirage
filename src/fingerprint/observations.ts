@@ -136,7 +136,7 @@ function average(values: number[]): number | undefined {
 }
 
 function baseProbeId(probeId: string): string {
-  return probeId.replace(/-r\d+$/i, "");
+  return probeId.replace(/-(?:r\d+|adv-\d+)$/i, "");
 }
 
 function settingsKey(execution: ProbeExecution): string {

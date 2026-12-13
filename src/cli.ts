@@ -11,8 +11,10 @@ function usage(): string {
     "ModelMirage",
     "",
     "Usage:",
-    "  model-mirage inspect --base-url https://provider.example/v1 --model endpoint-model-id [--claimed-model claimed-model] [--api-key KEY] [--quick|--full] [--rounds 1-5] [--max-requests N] [--format markdown|json|csv] [--output report.md]",
-    "  model-mirage inspect --config providers.json [--quick|--full] [--rounds 1-5] [--max-requests N] [--format markdown|json|csv]",
+    "  model-mirage inspect --base-url https://provider.example/v1 --model endpoint-model-id [--claimed-model claimed-model] [--api-key KEY] [--quick|--full|--stress] [--rounds 1-5] [--max-requests N] [--fail-on-mismatch] [--format markdown|json|csv] [--output report.md]",
+    "  model-mirage inspect --config providers.json [--quick|--full|--stress] [--rounds 1-5] [--max-requests N] [--fail-on-mismatch] [--format markdown|json|csv]",
+    "",
+    "Exit codes: 0 = at least one probe succeeded, 2 = no probe succeeded, 3 = --fail-on-mismatch and a mismatch/unknown verdict was found.",
     "",
     "Environment fallback: MODEL_MIRAGE_BASE_URL, MODEL_MIRAGE_MODEL, MODEL_MIRAGE_API_KEY, MODEL_MIRAGE_CLAIMED_MODEL",
     "Prefer the environment variable over --api-key so the key does not appear in shell history.",
@@ -54,6 +56,16 @@ async function main(): Promise<number> {
   if (options.output) await writeFile(options.output, report, "utf8");
   else process.stdout.write(report);
 
+  // CI gate: a claimed identity that resolves to mismatch/unknown should
+  // fail the pipeline even when some probes technically succeeded.
+  if (
+    options.failOnMismatch &&
+    assessments.some(
+      (assessment) => assessment.status === "mismatch-detected" || assessment.status === "unknown-model",
+    )
+  ) {
+    return 3;
+  }
   const anySuccess = assessments.some((assessment) => assessment.executions.some((item) => item.ok));
   return anySuccess ? 0 : 2;
 }

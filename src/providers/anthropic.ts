@@ -1,6 +1,6 @@
 import type { Probe, ProbeExecution, ProviderConfig } from "../types.js";
 import { classifyHttpError, classifyThrownError, redactSecrets } from "./errors.js";
-import { collectSafeHeaders } from "./httpClient.js";
+import { collectSafeHeaders, readJsonLimited, readTextLimited } from "./httpClient.js";
 import type { ExecuteOptions } from "./openAiCompatible.js";
 
 export function buildAnthropicMessagesUrl(baseUrl: string): string {
@@ -64,12 +64,13 @@ export async function executeAnthropicProbe(
           ...(topP === undefined ? {} : { top_p: topP }),
           messages: [{ role: "user", content: probe.prompt }],
         }),
+        redirect: "error",
         signal: controller.signal,
       });
       const latencyMs = Date.now() - startedAt;
 
       if (!response.ok) {
-        const bodyText = await response.text().catch(() => "");
+        const bodyText = await readTextLimited(response).catch(() => "");
         return {
           probeId: probe.id,
           category: probe.category,
@@ -84,7 +85,7 @@ export async function executeAnthropicProbe(
         };
       }
 
-      const data = (await response.json()) as unknown;
+      const data = (await readJsonLimited(response)) as unknown;
       const root = data as Record<string, unknown>;
       const usage = root.usage as Record<string, unknown> | undefined;
       const number = (value: unknown) => (typeof value === "number" ? value : undefined);

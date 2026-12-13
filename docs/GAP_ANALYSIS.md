@@ -134,6 +134,24 @@ Full per-capability status, files, tests, and limitations are recorded in
 | Request budget | Implemented and tested | Runner `maxRequests` + CLI `--max-requests`; exact-count stop verified. |
 | Persistent evidence database / scheduled drift runs | Unsupported | Evidence and snapshots remain per-run/local; scheduling is still a later phase. |
 
+## 6b. Engineering upgrade additions (2026-12-13)
+
+A second audit pass added core modules beside the existing engine. Full
+statuses are recorded in `docs/UPGRADE_STATUS.md`. Summary:
+
+| Capability | Status | Notes |
+|---|---|---|
+| Reference fingerprint database (CRUD/import/export) | Implemented and tested | `src/reference/fingerprintDatabase.ts`; validated status requires samples + provenance + measured features, so seed data can never masquerade as validated. No real behavioral reference dataset exists yet. |
+| Stress Lab suite selector (GUI + CLI `--stress`) | Implemented and tested | Run page third option; CLI `--stress`; advanced probes carry metadata (name/evaluation/required capabilities/limitations). |
+| Benchmark Lab metrics | Implemented and tested | `src/benchmark/benchmark.ts`; cost only from caller-supplied pricing, TTFT null without streaming. |
+| Provider Trust Score | Implemented and tested | `src/intelligence/providerTrust.ts`; null without successful evidence, confidence from sample counts. |
+| Monitoring alerts + schedule planning + webhook | Implemented and tested | `src/monitoring/monitor.ts`; no built-in scheduler daemon, no secrets in payloads. |
+| Adversarial equivalent-prompt variants | Implemented and tested | `src/fingerprint/adversarial.ts`; surface-only variants, findings are signals not proof. |
+| URL/SSRF policy + redirect/response caps | Implemented and tested | `src/security/urlPolicy.ts`; metadata endpoints always blocked, private LAN needs explicit opt-in. |
+| TypeScript SDK + CI fail-on-mismatch | Implemented and tested | `src/sdk/client.ts`; CLI `--fail-on-mismatch` exits 3. Python SDK unsupported. |
+| OS credential store / signed installers / real calibration | Unsupported | Keys remain tab-memory (web) / in-process (CLI); no labeled dataset, so probabilities stay null. |
+| Persistent SQLite history | Partial | GUI keeps snapshots in localStorage and the fingerprint DB persists as versioned JSON; a desktop SQLite store is a later phase. |
+
 ## 7. Compatibility
 
 The existing CLI, GUI, mock provider, update checker, fallback separation, and

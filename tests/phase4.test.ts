@@ -366,9 +366,9 @@ describe("Adaptive Benchmark Intelligence", () => {
 
 describe("Model Stress & Robustness Lab", () => {
   it("defines a bounded stress suite and executes it through the runner contract", async () => {
-    assert.equal(STRESS_PROBES.length, 8);
-    assert.equal(getStressSuite().length, 8);
-    assert.equal(new Set(STRESS_PROBES.map((probe) => probe.id)).size, 8);
+    assert.equal(STRESS_PROBES.length, 12);
+    assert.equal(getStressSuite().length, 12);
+    assert.equal(new Set(STRESS_PROBES.map((probe) => probe.id)).size, 12);
     for (const probe of STRESS_PROBES) {
       assert.ok(probe.maxTokens <= 400, `${probe.id} must stay cost-bounded`);
       assert.ok(probe.prompt.length < 2000, `${probe.id} prompt must stay bounded`);
@@ -393,7 +393,7 @@ describe("Model Stress & Robustness Lab", () => {
         { status: 200, headers: { "content-type": "application/json" } },
       );
     const executions = await runFingerprint(provider, STRESS_PROBES, { fetchFn });
-    assert.equal(executions.length, 8);
+    assert.equal(executions.length, 12);
     assert.ok(executions.every((item) => item.ok));
     const dna = extractModelDna(provider, executions);
     assert.equal(dna.features.jsonValidityRate, 0);
