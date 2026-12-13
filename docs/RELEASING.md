@@ -1,12 +1,17 @@
 # Publishing a release
 
-ModelMirage is published as source on GitHub. The in-app update check reads the
-latest GitHub release from `zyron-orion/model-mirage`; end users never enter a
-repository slug.
+ModelMirage is published on GitHub as source plus release assets: a Windows
+desktop installer (`ModelMirage_<version>_x64-setup.exe`), a portable
+`ModelMirage.exe`, and a ZIP with the web UI build and the CLI. The in-app
+update check reads the latest GitHub release from
+`zyron-orion/model-mirage`; end users never enter a repository slug.
 
 ## Before a release
 
-1. Confirm the version in `package.json` and `src/version.ts` (`APP_VERSION`).
+1. Bump the version in one place with `npm version <x.y.z> --no-git-tag-version`
+   (updates `package.json` and the lockfile), then set the same value in
+   `src/version.ts` (`APP_VERSION`), `src-tauri/tauri.conf.json`, and
+   `src-tauri/Cargo.toml`.
 2. Run all checks locally:
 
    ```bash
@@ -16,7 +21,14 @@ repository slug.
    npm test
    npm run build
    npm run build:ui
+   npm run desktop:build
    ```
+
+   On Windows without the MSVC linker, build the desktop app with the GNU
+   toolchain instead: `rustup run stable-x86_64-pc-windows-gnu cargo build`
+   is not enough on its own; run the Tauri build with
+   `RUSTUP_TOOLCHAIN=stable-x86_64-pc-windows-gnu npm run desktop:build`
+   (a MinGW-w64 `gcc` must be on `PATH`). GitHub Actions uses MSVC.
 
 3. Keep `docs/PHASE4.md` status aligned with the code.
 4. Never commit `providers.local.json`, `.env`, or any real API key. See
@@ -28,16 +40,21 @@ Push a version tag; the GitHub Actions workflow in `.github/workflows/ci.yml`
 runs the same checks on the tag.
 
 ```bash
-git tag v0.1.0
+git tag v0.1.1
 git push origin main
-git push origin v0.1.0
+git push origin v0.1.1
 ```
 
-Then create a GitHub release from the tag at
-https://github.com/zyron-orion/model-mirage/releases/new and attach any build
-artifacts you want the update panel to link to. The update check reads
-`tag_name`, `html_url`, and `assets[].browser_download_url` from the
-`/releases/latest` endpoint; it does not install anything by itself.
+Pushing the tag triggers two workflows: `ci.yml` (checks) and
+`desktop.yml` (Windows app), which uploads the setup EXE and the portable
+EXE to the release (creating the release with generated notes if needed).
+Then create or edit the GitHub release from the tag at
+https://github.com/zyron-orion/model-mirage/releases/new, replace the
+generated notes with the curated ones, and attach the web/CLI ZIP. The
+update check reads `tag_name`, `html_url`, and
+`assets[].browser_download_url` from the `/releases/latest` endpoint; it
+does not install anything by itself. Release executables are unsigned, so
+Windows SmartScreen may warn on first launch.
 
 ## After a release
 

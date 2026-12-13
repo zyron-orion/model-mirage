@@ -1,6 +1,6 @@
 {
   "name": "model-mirage",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Local-first fingerprinting for LLM provider endpoints. BYOK, no server.",
   "type": "module",
@@ -20,9 +20,13 @@
     "dev:mock": "node examples/mock-provider.mjs",
     "dev:ui": "vite --host 127.0.0.1 --port 5173",
     "preview:ui": "vite preview --host 127.0.0.1 --port 4173",
+    "tauri": "tauri",
+    "desktop:dev": "tauri dev",
+    "desktop:build": "tauri build",
     "start": "node dist/src/cli.js"
   },
   "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
     "@types/node": "^24.0.0",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",

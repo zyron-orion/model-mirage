@@ -17,3 +17,6 @@ anti-slop/
 docs/report/*.html
 docs/report/*.pdf
 *.tsbuildinfo
+src-tauri/target/
+src-tauri/gen/schemas/
+__pycache__/
