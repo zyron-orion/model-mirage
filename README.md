@@ -13,7 +13,7 @@ There is no ModelMirage server, account, telemetry, or maintainer-owned provider
 
 ## Status
 
-v0.1.3 is a TypeScript core with OpenAI-compatible, native Anthropic, and native Gemini adapters behind one probe contract. It includes deterministic quick and full probe suites, a bounded stress suite, sequential fallback for normal requests (never inside fingerprint runs), Markdown/JSON/CSV/PDF reports, a local mock provider for development without an API key, a Persian/English diagnostic GUI in `ui/`, and Windows desktop apps (Tauri, 64-bit and 32-bit) built from the same frontend.
+v0.1.4 is a TypeScript core with OpenAI-compatible, native Anthropic, and native Gemini adapters behind one probe contract. It includes deterministic quick and full probe suites, a bounded stress suite, sequential fallback for normal requests (never inside fingerprint runs), Markdown/JSON/CSV/PDF reports, a local mock provider for development without an API key, a Persian/English diagnostic GUI in `ui/`, and Windows desktop apps (Tauri, 64-bit and 32-bit) built from the same frontend.
 
 Phase 4 adds an analytical layer on top of every assessment: versioned behavioral DNA with descriptive comparison, lineage/proximity clustering, 8-engine consensus with conflict reporting, hidden-routing analysis, explainable verification records, differential comparison, open-set unknown-model handling, adaptive benchmark planning, and a scientific-metrics library. Scores remain uncalibrated experimental similarities until a labeled dataset is validated. See `docs/PHASE4.md`.
 
@@ -23,11 +23,11 @@ Planned next: OS credential-store integration, a labeled reference dataset with 
 
 From the [latest release](https://github.com/zyron-orion/model-mirage/releases/latest) you can download:
 
-- **64-bit Windows** (most PCs): `ModelMirage_0.1.3_x64-setup.exe` installer (recommended), or the portable `ModelMirage-x64.exe`.
-- **32-bit Windows**: `ModelMirage_0.1.3_x86-setup.exe` installer, or the portable `ModelMirage-x86.exe`.
-- `modelmirage-v0.1.3.zip` — the web UI build plus the CLI, for running from source artifacts.
+- **64-bit Windows** (most PCs): `ModelMirage_0.1.4_x64-setup.exe` installer (recommended), or the portable `ModelMirage-x64-portable.exe`.
+- **32-bit Windows**: `ModelMirage_0.1.4_x86-setup.exe` installer, or the portable `ModelMirage-x86-portable.exe`.
+- `modelmirage-v0.1.4.zip` — the web UI build plus the CLI, for running from source artifacts.
 
-The portable builds require the Microsoft Edge WebView2 runtime, which ships with current Windows 10/11 builds. The 32-bit build also runs on 64-bit Windows, but prefer the 64-bit build there.
+Files with `-setup` install the app (Start menu shortcut and uninstall entry); files with `-portable` run directly with no installation. The portable builds require the Microsoft Edge WebView2 runtime, which ships with current Windows 10/11 builds. The 32-bit build also runs on 64-bit Windows, but prefer the 64-bit build there.
 
 The installer is not code-signed, so Windows SmartScreen may warn on first launch (choose **More info → Run anyway**). The desktop app is the same local-first GUI: it opens no ModelMirage server connection and sends probes only to the endpoint you configure.
 

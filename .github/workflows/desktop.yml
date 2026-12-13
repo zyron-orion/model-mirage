@@ -30,16 +30,16 @@ jobs:
       - name: Stage portable executables
         shell: pwsh
         run: |
-          Copy-Item src-tauri/target/x86_64-pc-windows-msvc/release/modelmirage.exe ModelMirage-x64.exe
-          Copy-Item src-tauri/target/i686-pc-windows-msvc/release/modelmirage.exe ModelMirage-x86.exe
+          Copy-Item src-tauri/target/x86_64-pc-windows-msvc/release/modelmirage.exe ModelMirage-x64-portable.exe
+          Copy-Item src-tauri/target/i686-pc-windows-msvc/release/modelmirage.exe ModelMirage-x86-portable.exe
       - uses: actions/upload-artifact@v4
         with:
           name: ModelMirage-windows
           path: |
             src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
             src-tauri/target/i686-pc-windows-msvc/release/bundle/nsis/*.exe
-            ModelMirage-x64.exe
-            ModelMirage-x86.exe
+            ModelMirage-x64-portable.exe
+            ModelMirage-x86-portable.exe
           if-no-files-found: error
       - name: Upload to GitHub Release
         if: startsWith(github.ref, 'refs/tags/')
@@ -51,7 +51,7 @@ jobs:
           SETUP_X64=$(ls src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe | head -n 1)
           SETUP_X86=$(ls src-tauri/target/i686-pc-windows-msvc/release/bundle/nsis/*.exe | head -n 1)
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$SETUP_X64" "$SETUP_X86" ModelMirage-x64.exe ModelMirage-x86.exe --clobber
+            gh release upload "$TAG" "$SETUP_X64" "$SETUP_X86" ModelMirage-x64-portable.exe ModelMirage-x86-portable.exe --clobber
           else
-            gh release create "$TAG" --title "ModelMirage $TAG" --generate-notes "$SETUP_X64" "$SETUP_X86" ModelMirage-x64.exe ModelMirage-x86.exe
+            gh release create "$TAG" --title "ModelMirage $TAG" --generate-notes "$SETUP_X64" "$SETUP_X86" ModelMirage-x64-portable.exe ModelMirage-x86-portable.exe
           fi
