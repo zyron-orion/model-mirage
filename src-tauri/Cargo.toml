@@ -1,6 +1,6 @@
 [package]
 name = "modelmirage"
-version = "0.1.8"
+version = "0.1.9"
 description = "Local-first LLM provider fingerprinting console"
 authors = ["zyron-orion"]
 edition = "2021"

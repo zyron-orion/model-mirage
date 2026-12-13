@@ -1,6 +1,6 @@
 {
   "name": "model-mirage",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "private": true,
   "description": "Local-first fingerprinting for LLM provider endpoints. BYOK, no server.",
   "type": "module",

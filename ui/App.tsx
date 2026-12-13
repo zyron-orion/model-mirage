@@ -18,7 +18,7 @@ import { PageHero, PageStat } from "./components/PageParts";
 import { ProviderOrbitVisual, RadarScanVisual, ResultEmptyVisual, ShieldFingerprintVisual, UpdateOrbitVisual } from "./components/PageVisuals";
 import {
   ActivityPulseIcon, BellIcon, CloseIcon, CompareIcon, CpuChipIcon, DnaIcon, FileTextBoxIcon,
-  FolderIcon, HistoryClockIcon, HomeIcon, MenuIcon, PlaySolidIcon, RadarIcon, SearchIcon, SearchScanIcon,
+  FolderIcon, HistoryClockIcon, HomeIcon, MenuIcon, PlaySolidIcon, RadarIcon, RefreshIcon, SearchIcon, SearchScanIcon,
   ServerStackIcon, SettingsGearIcon, ShieldAlertIcon, ShieldCheckIcon, UnknownCircleIcon,
 } from "./components/Icons";
 import { APP_VERSION, GITHUB_REPOSITORY, GITHUB_REPOSITORY_PLACEHOLDER } from "../src/version";
@@ -1682,11 +1682,7 @@ export function App() {
     {
       key: "updates",
       label: t.navUpdates,
-      icon: (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-          <path d="M20 12a8 8 0 1 1-2.34-5.66M20 3v5h-5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      ),
+      icon: <RefreshIcon />,
     },
   ];
 
@@ -3040,10 +3036,7 @@ export function App() {
                 <section className="update-hero" aria-labelledby="updates-title">
                   <div className="update-version-row">
                     <span className="update-mark" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
-                        <path d="M20 11a8 8 0 1 0 2 5M20 4v7h-7" strokeLinecap="round" strokeLinejoin="round" />
-                        <path d="M12 8v4l2.5 1.5" strokeLinecap="round" strokeLinejoin="round" />
-                      </svg>
+                      <RefreshIcon />
                     </span>
                     <div>
                       <p className="kicker">{t.currentVersion}</p>

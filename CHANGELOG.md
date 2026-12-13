@@ -3,6 +3,14 @@
 All notable changes to ModelMirage are documented here.
 Versioning follows the tags in `package.json` / `src/version.ts`.
 
+## [0.1.9] - 2026-12-13
+
+### Fixed
+
+- The Updates refresh icon drew a broken partial arc with stray clock
+  hands. It is now a clean circular refresh arrow, shared between the
+  sidebar and the current-version card.
+
 ## [0.1.8] - 2026-12-13
 
 ### Fixed
