@@ -121,18 +121,50 @@ export function resolveConfiguredRepository(
 
 export function selectReleaseAsset(assets: ReleaseAsset[], platformHint: string): ReleaseAsset | undefined {
   const hint = platformHint.toLowerCase();
-  const preferredPlatforms: string[][] =
-    hint.includes("win") || hint.includes("windows")
-      ? [["win", "windows", ".exe", ".msi"], ["setup", "installer"]]
-      : hint.includes("mac") || hint.includes("darwin")
-        ? [["mac", "darwin", ".dmg", ".pkg"]]
-        : hint.includes("linux")
-          ? [["linux", ".deb", ".appimage", ".tar.gz"]]
-          : [];
+  const nameOf = (asset: ReleaseAsset): string => asset.name.toLowerCase();
+  const is64BitHint =
+    hint.includes("x86_64") || hint.includes("win64") || hint.includes("x64") || hint.includes("amd64");
+  const is32BitHint =
+    !is64BitHint && (hint.includes("i686") || hint.includes("win32") || /\bx86\b/.test(hint));
+  const archTokens = is64BitHint
+    ? ["x64", "amd64", "x86_64"]
+    : is32BitHint
+      ? ["x86", "i686", "win32"]
+      : [];
+  const archMatches = (name: string): boolean =>
+    archTokens.length === 0 || archTokens.some((token) => name.includes(token));
+
+  if (hint.includes("win")) {
+    // Prefer the platform installer over the portable binary and the ZIP:
+    // "Download update" should give the user the setup they expect, in
+    // their architecture. Asset order in the API response is not stable,
+    // so matching by kind + architecture matters more than position.
+    const setup = assets.find((asset) => {
+      const name = nameOf(asset);
+      return name.endsWith(".exe") && name.includes("setup") && archMatches(name);
+    });
+    if (setup) return setup;
+    const portable = assets.find((asset) => {
+      const name = nameOf(asset);
+      return name.endsWith(".exe") && archMatches(name);
+    });
+    if (portable) return portable;
+    const anySetup = assets.find((asset) => {
+      const name = nameOf(asset);
+      return name.endsWith(".exe") && name.includes("setup");
+    });
+    if (anySetup) return anySetup;
+  }
+
+  const preferredPlatforms: string[][] = hint.includes("mac") || hint.includes("darwin")
+    ? [["mac", "darwin", ".dmg", ".pkg"]]
+    : hint.includes("linux")
+      ? [["linux", ".deb", ".appimage", ".tar.gz"]]
+      : [];
 
   for (const terms of preferredPlatforms) {
     const found = assets.find((asset) =>
-      terms.some((term) => asset.name.toLowerCase().includes(term)),
+      terms.some((term) => nameOf(asset).includes(term)),
     );
     if (found) return found;
   }

@@ -30,6 +30,31 @@ import type {
   ProviderConfig,
 } from "../src/types";
 
+const tauriGlobal = globalThis as unknown as {
+  __TAURI_INTERNALS__?: unknown;
+  __TAURI__?: unknown;
+};
+const IS_TAURI_RUNTIME = Boolean(tauriGlobal.__TAURI_INTERNALS__ || tauriGlobal.__TAURI__);
+
+/**
+ * Opens an external URL in the system browser. In the Tauri WebView an
+ * <a target="_blank"> does nothing (there is no browser tab to open), so in
+ * the desktop app we route through the opener plugin; in a real browser we
+ * keep the normal window.open behavior.
+ */
+async function openExternal(url: string): Promise<void> {
+  if (IS_TAURI_RUNTIME) {
+    try {
+      const { openUrl } = await import("@tauri-apps/plugin-opener");
+      await openUrl(url);
+      return;
+    } catch {
+      // Fall through to window.open below.
+    }
+  }
+  window.open(url, "_blank", "noopener,noreferrer");
+}
+
 type Locale = "fa" | "en";
 type NavSection = "dashboard" | "providers" | "run" | "results" | "updates";
 type ProviderDraft = ProviderConfig & { apiKey: string };
@@ -3044,10 +3069,32 @@ export function App() {
                       <strong>{updateInfo.releaseName}</strong>
                       <span className="mono" dir="ltr">{updateInfo.latestVersion}</span>
                       <div className="hero-actions">
-                        <a className="btn btn-primary" href={updateInfo.downloadUrl} target="_blank" rel="noreferrer">
+                        <a
+                          className="btn btn-primary"
+                          href={updateInfo.downloadUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          onClick={(event) => {
+                            if (IS_TAURI_RUNTIME) {
+                              event.preventDefault();
+                              void openExternal(updateInfo.downloadUrl);
+                            }
+                          }}
+                        >
                           {t.downloadUpdate}
                         </a>
-                        <a className="btn btn-ghost" href={updateInfo.releaseUrl} target="_blank" rel="noreferrer">
+                        <a
+                          className="btn btn-ghost"
+                          href={updateInfo.releaseUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          onClick={(event) => {
+                            if (IS_TAURI_RUNTIME) {
+                              event.preventDefault();
+                              void openExternal(updateInfo.releaseUrl);
+                            }
+                          }}
+                        >
                           {t.viewRelease}
                         </a>
                       </div>

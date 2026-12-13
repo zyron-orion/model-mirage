@@ -3,6 +3,16 @@
 All notable changes to ModelMirage are documented here.
 Versioning follows the tags in `package.json` / `src/version.ts`.
 
+## [0.1.8] - 2026-12-13
+
+### Fixed
+
+- Desktop app: Download update / View release now open the system browser
+  via the Tauri opener plugin (plain `target="_blank"` links do nothing
+  inside a WebView2 window).
+- Update asset selection now prefers the matching-architecture setup
+  installer over the portable binary and ZIP.
+
 ## [0.1.7] - 2026-12-13
 
 ### Removed

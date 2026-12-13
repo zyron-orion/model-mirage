@@ -1,4 +1,4 @@
-export const APP_VERSION = "0.1.7";
+export const APP_VERSION = "0.1.8";
 
 /**
  * Official GitHub repository used by the in-app update check.

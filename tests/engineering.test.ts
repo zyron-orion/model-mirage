@@ -25,6 +25,7 @@ import {
 } from "../src/reference/fingerprintDatabase.js";
 import { validateProviderUrl } from "../src/security/urlPolicy.js";
 import { inspectProvider } from "../src/sdk/client.js";
+import { selectReleaseAsset } from "../src/updates/github.js";
 import type { ProbeExecution, ProviderConfig } from "../src/types.js";
 
 const provider: ProviderConfig = {
@@ -307,6 +308,27 @@ describe("monitoring and alerts", () => {
     assert.equal(result.ok, true);
     assert.match(seenBody, /token-usage-change/);
     assert.doesNotMatch(seenBody, /apiKey/i);
+  });
+});
+
+describe("update asset selection", () => {
+  const assets = [
+    { name: "modelmirage-v0.1.8.zip", browserDownloadUrl: "https://example.invalid/modelmirage-v0.1.8.zip" },
+    { name: "ModelMirage-x64-portable.exe", browserDownloadUrl: "https://example.invalid/ModelMirage-x64-portable.exe" },
+    { name: "ModelMirage-x86-portable.exe", browserDownloadUrl: "https://example.invalid/ModelMirage-x86-portable.exe" },
+    { name: "ModelMirage_0.1.8_x64-setup.exe", browserDownloadUrl: "https://example.invalid/ModelMirage_0.1.8_x64-setup.exe" },
+    { name: "ModelMirage_0.1.8_x86-setup.exe", browserDownloadUrl: "https://example.invalid/ModelMirage_0.1.8_x86-setup.exe" },
+  ];
+
+  it("prefers the matching-architecture setup installer over zip and portable", () => {
+    assert.equal(
+      selectReleaseAsset(assets, "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")?.name,
+      "ModelMirage_0.1.8_x64-setup.exe",
+    );
+    assert.equal(
+      selectReleaseAsset(assets, "Mozilla/5.0 (Windows NT 10.0; Win32; x86)")?.name,
+      "ModelMirage_0.1.8_x86-setup.exe",
+    );
   });
 });
 
