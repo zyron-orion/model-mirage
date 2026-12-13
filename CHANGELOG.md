@@ -3,6 +3,14 @@
 All notable changes to ModelMirage are documented here.
 Versioning follows the tags in `package.json` / `src/version.ts`.
 
+## [0.1.7] - 2026-12-13
+
+### Removed
+
+- The manual GitHub repository override from the Updates page. The update
+  check always uses the built-in official repository, so end users never
+  need to type a repository slug.
+
 ## [0.1.6] - 2026-12-13
 
 ### Added

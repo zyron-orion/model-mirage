@@ -201,7 +201,7 @@ const STRINGS = {
     updateRepoRequired: "Enter a GitHub repository like owner/model-mirage.",
     updateCheckFailed: "Update check failed. {message}",
     officialRepository: "Official repository",
-    advancedRepository: "Optional repository override",
+
     updateNotConfigured: "This build has not been configured with the official repository yet.",
     protocol: "Protocol",
     protocolOpenAi: "OpenAI-compatible",
@@ -466,7 +466,7 @@ const STRINGS = {
     updateRepoRequired: "یک ریپوی گیت‌هاب مثل owner/model-mirage وارد کن.",
     updateCheckFailed: "بررسی به‌روزرسانی ناموفق بود. {message}",
     officialRepository: "ریپوی رسمی",
-    advancedRepository: "تغییر ریپو به‌صورت دستی (پیشرفته)",
+
     updateNotConfigured: "این نسخه هنوز با ریپوی رسمی پیکربندی نشده است.",
     protocol: "پروتکل اتصال",
     protocolOpenAi: "سازگار با OpenAI",
@@ -976,12 +976,11 @@ export function App() {
   const [fallbackLog, setFallbackLog] = useState<string[]>([]);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
-  const [githubRepository, setGithubRepository] = useState(
-    () =>
-      resolveConfiguredRepository(
-        readStorage("modelmirage-github-repo"),
-        import.meta.env.VITE_MODEL_MIRAGE_REPOSITORY as string | undefined,
-      ),
+  // The update check always uses the built-in official repository (or the
+  // build-time env value). There is deliberately no manual override in the
+  // UI: end users should never need to type a repository slug.
+  const [githubRepository, setGithubRepository] = useState(() =>
+    resolveConfiguredRepository(undefined, import.meta.env.VITE_MODEL_MIRAGE_REPOSITORY as string | undefined),
   );
   const [isCheckingUpdates, setIsCheckingUpdates] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
@@ -1532,13 +1531,10 @@ export function App() {
 
   async function checkUpdates() {
     const repo = resolveConfiguredRepository(
-      githubRepository,
+      undefined,
       import.meta.env.VITE_MODEL_MIRAGE_REPOSITORY as string | undefined,
     );
     setGithubRepository(repo);
-    // Only persist a value the user can act on: writing the built-in
-    // placeholder back into storage made the "not configured" state permanent.
-    if (repo && repo !== GITHUB_REPOSITORY_PLACEHOLDER) writeStorage("modelmirage-github-repo", repo);
     setUpdateError("");
     setUpdateNotice("");
     setUpdateInfo(null);
@@ -3079,32 +3075,6 @@ export function App() {
                       <dd>{t.calibrationState}</dd>
                     </div>
                   </dl>
-
-                  <details className="advanced-repo">
-                    <summary>{t.advancedRepository}</summary>
-                    <div className="field">
-                      <label htmlFor="github-repository">{t.githubRepository}</label>
-                      <input
-                        id="github-repository"
-                        dir="ltr"
-                        value={githubRepository}
-                        onChange={(event) => {
-                          setGithubRepository(event.target.value);
-                          if (event.target.value.trim()) {
-                            writeStorage("modelmirage-github-repo", event.target.value);
-                          } else {
-                            removeStorage("modelmirage-github-repo");
-                          }
-                          setUpdateInfo(null);
-                          setUpdateNotice("");
-                          setUpdateError("");
-                        }}
-                        placeholder="owner/model-mirage"
-                        autoComplete="off"
-                        spellCheck={false}
-                      />
-                    </div>
-                  </details>
 
                   <p className="body-text muted">{t.securityBody}</p>
                 </section>

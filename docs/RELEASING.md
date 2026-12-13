@@ -40,9 +40,9 @@ Push a version tag; the GitHub Actions workflow in `.github/workflows/ci.yml`
 runs the same checks on the tag.
 
 ```bash
-git tag v0.1.6
+git tag v0.1.7
 git push origin main
-git push origin v0.1.6
+git push origin v0.1.7
 ```
 
 Pushing the tag triggers two workflows: `ci.yml` (checks) and

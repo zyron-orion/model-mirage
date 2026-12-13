@@ -67,7 +67,8 @@ page, where they belong, so nothing is stated twice.
   family similarity, evidence lines, score breakdown, anti-spoofing findings,
   drift, comparison, and the raw execution table.
 - **Updates** is one centered card: repository, version, dataset, scoring state,
-  the check button, and an advanced override folded into `details`.
+  and the check button. The repository is built into the app; there is no
+  manual override field.
 
 The results empty state walks through configure, run, review, and each step
 links to its page.

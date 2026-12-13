@@ -475,8 +475,6 @@
 }
 .pg .update-state[role="alert"] { border-color: rgba(255, 107, 107, .38); background: var(--red-bg); color: #ffc9c9; }
 .pg .update-available { border-radius: 11px; }
-.pg .advanced-repo { border-radius: 10px; border-color: rgba(148, 163, 184, .1); background: #0d1220; }
-
 /* ---------- page frame ---------- */
 
 .app:not([data-section="dashboard"]) .alert { border-radius: 12px; }
