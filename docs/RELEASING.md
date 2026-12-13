@@ -1,8 +1,8 @@
 # Publishing a release
 
-ModelMirage is published on GitHub as source plus release assets: a Windows
-desktop installer (`ModelMirage_<version>_x64-setup.exe`), a portable
-`ModelMirage.exe`, and a ZIP with the web UI build and the CLI. The in-app
+ModelMirage is published on GitHub as source plus release assets: Windows
+desktop installers and portable executables for both 64-bit (`x64`) and
+32-bit (`x86`), and a ZIP with the web UI build and the CLI. The in-app
 update check reads the latest GitHub release from
 `zyron-orion/model-mirage`; end users never enter a repository slug.
 
@@ -40,14 +40,16 @@ Push a version tag; the GitHub Actions workflow in `.github/workflows/ci.yml`
 runs the same checks on the tag.
 
 ```bash
-git tag v0.1.1
+git tag v0.1.2
 git push origin main
-git push origin v0.1.1
+git push origin v0.1.2
 ```
 
 Pushing the tag triggers two workflows: `ci.yml` (checks) and
-`desktop.yml` (Windows app), which uploads the setup EXE and the portable
-EXE to the release (creating the release with generated notes if needed).
+`desktop.yml` (Windows app), which builds both 64-bit
+(`x86_64-pc-windows-msvc`) and 32-bit (`i686-pc-windows-msvc`) apps and
+uploads both setup EXEs and both portable EXEs to the release (creating
+the release with generated notes if needed).
 Then create or edit the GitHub release from the tag at
 https://github.com/zyron-orion/model-mirage/releases/new, replace the
 generated notes with the curated ones, and attach the web/CLI ZIP. The
