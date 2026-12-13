@@ -1,92 +1,57 @@
-# ModelMirage UI direction
+# ModelMirage — Obsidian intelligence
 
-ModelMirage is a local-first LLM fingerprinting console for technical analysts.
-The interface uses a dark instrument-panel style, with motion kept to a minimum.
-Persian RTL is the default locale; numbers use Latin digits in both locales.
+ModelMirage is a Windows desktop evidence workspace. The interface combines graphite glass surfaces, electric violet focus, cyan visualization accents, quiet depth, and a custom geometric M. Status colors always have text labels. Analysis remains experimental: visual polish never upgrades a heuristic into a calibrated probability.
 
-## Where the identity comes from
+## Desktop shell
 
-The product answers one question: *is this endpoint really serving the model it
-claims?* Every screen exists to make evidence inspectable, so measured values
-set the layout and decoration stays out of the way. Violet and blue mark the
-two things worth a glance: the primary action and the evidence trail. Green
-marks a verified claim. Nothing else is allowed a color.
+The frameless Tauri window starts maximized and supports resizing from 1024 × 600 logical pixels. A 36px title bar reserves its draggable region and puts native minimize, maximize/restore and close on the Windows edge. F11 uses the real Tauri fullscreen API; the browser preview uses the standard fullscreen API. Browser previews do not expose fake native window controls.
 
-- **Glow marks one element per screen.** On the dashboard it is the hero banner;
-  on results it is the verdict card. Every other surface is matte, so the eye
-  lands on the hero and the verdict.
-- **The gradient is reserved for the primary action** (`--grad-primary`). A
-  gradient on every button would erase the difference between "run a
-  fingerprint" and "export CSV".
-- **Dark surfaces throughout.** Key handling, wire probes, and latency readings
-  are the subject matter, and the console is where that work happens. There is
-  no light theme.
+The fixed rail groups Workspace, Intelligence and System destinations. The header contains breadcrumbs, keyboard search, session notifications and language selection. The rail scrolls independently when vertical space is limited. The content keeps desktop columns at 1366 × 768, 1920 × 1080 and 2560 × 1440. There is no mobile navigation or mobile-first layout in the new desktop layer. The original CSS remains for compatibility; `desktop.css`, loaded last, owns the desktop shell and instrument styling.
 
-## Visual system
+## Visual vocabulary
 
-- **Surfaces:** charcoal-navy ramp. `--bg #080a13` page, `--surface #10142a`
-  panel, `--surface-2/3` for raised and selected states, `--surface-inset
-  #0b0f20` for fields and logs. Borders do the elevation work; a single
-  `--shadow-float` is kept for genuinely floating layers (search results).
-- **Ink:** `--text #eef1fb`, `--text-2 #b6bfd8`, `--text-3 #8992b0`. The three
-  levels are all AA or better on every surface they sit on (5.9:1 lowest).
-- **Palette cap:** charcoal neutrals + violet `#8b5cff`, blue `#3e9bff`, green
-  `#2fd27d`, with amber `#f5b544` and red `#ff6b6b` only as warning and error
-  semantics. Five hues never compete for attention in one view.
-- **Radius scale:** 18px page cards, 14px panels, 10px controls, 8px inline
-  chips. Pills are reserved for status and filter chips, so a rounded shape
-  still means "this is a state or a filter".
-- **Status color never stands alone.** Every state has a label: verdict pills,
-  `conn-chip`, `.status.ok/.error`, and the connection line under each provider.
-- **Typography:** Shabnam for Persian (bundled, RTL default), the system sans
-  stack for English, Geist Mono for machine data only: base URLs, model ids,
-  probe ids, token counts, latencies, scores. Mono signals "verbatim value",
-  not "technical aesthetic".
+- Background: `#090a10`; raised graphite surfaces: `#11121c` → `#181a27`.
+- Text: `#f1f0f8`, secondary `#b4b5c7`, muted `#9294ab`.
+- Violet marks navigation, primary actions and evidence; cyan links the core visualization and latency; mint, amber and rose carry semantic states.
+- Borders provide elevation, with restrained inset highlights and ambient gradients. Blur is reserved for the header, dialogs and context menus.
+- Cards use 10–13px corners; desktop controls use 5–8px corners.
+- English uses bundled Manrope Variable; Persian uses bundled Shabnam; identifiers and machine values use bundled Geist Mono. No font request leaves the device.
 
-## Layout
+## Workspaces and real data
 
-Desktop: a 264px rail on the inline-start edge (right in Persian) with a brand
-block, grouped destinations (`Workspace`, `System`), count badges, and a local
-status foot. The rail collapses to a 76px icon rail at 1020px and becomes a
-horizontal bar at 700px; the current page is marked by shape, weight, and color
-so it survives icon-only.
+| Destination | Data and behavior |
+| --- | --- |
+| Command center | Stored summaries, current assessments, configured endpoints, connection state and a visual core |
+| Model verification | Existing adapters, adaptive suites, round settings, timeouts, request/token limits, cancellation and fallback testing |
+| Fingerprint database | Existing database validation engine, original seed registry, search, sort, validated JSON imports, exports and profile inspection |
+| Benchmark lab | `compareBenchmarks` metrics from current assessments |
+| Provider trust | `computeProviderTrust` with stored history; missing components remain null |
+| Monitoring | Provider-specific recorded latency, `compareSnapshots` drift and the real current probe stream |
+| Adversarial testing | Comparable repeated probe groups and existing anti-spoofing findings; never claims unexecuted wording variants |
+| Stress lab | The existing twelve stress probes through the same runner and safeguards |
+| Results & reports | Existing verdicts, DNA, consensus, routing, open-set discovery, evidence, raw executions and Markdown/CSV/PDF/JSON exports |
+| Providers | Existing presets, protocols, keys, ordering, connectivity and deletion confirmation |
+| Settings | Persistent language, 3D/motion preferences, fullscreen, local data explanation and shortcut reference |
+| Updates | Existing official GitHub release detection and download/open behavior |
 
-Then a sticky single topbar: search and tools only. Page titles live inside the
-page, where they belong, so nothing is stated twice.
+Imports update the reference library only. They do not retrain, calibrate or replace the scoring engine's bundled seed registry. Continuous scheduled monitoring remains available through the existing CLI. Current assessments and full responses remain in session memory; the last 100 summaries and endpoint settings persist. API keys are excluded from local storage.
 
-- **Dashboard** has one job: say whether the last run can be trusted, then let
-  you start the next one. Hero with the claimed endpoint and the primary action,
-  quick actions, four real metrics, recent runs, verdict with evidence gauge,
-  provider states, live probe log, and the security note.
-- **Providers** is the configuration surface: filter chips with a live count,
-  one card per endpoint, and a run strip at the bottom that states the request
-  count before you commit.
-- **Run test** is a single centered card, ordered the way the run happens:
-  suite, probe chips, timeout, rounds, limits, run, live log, fallback check.
-- **Results** leads with the verdict, then the evidence that produced it:
-  family similarity, evidence lines, score breakdown, anti-spoofing findings,
-  drift, comparison, and the raw execution table.
-- **Updates** is one centered card: repository, version, dataset, scoring state,
-  and the check button. The repository is built into the app; there is no
-  manual override field.
+## Three-dimensional core
 
-The results empty state walks through configure, run, review, and each step
-links to its page.
+`NeuralCore` imports Three.js only when enabled and visible on the dashboard. The real WebGL scene uses bounded geometry, 190 neural points, nearby connections and three spatial orbits. Dragging changes its rotation. This is a labeled visual element, not an inferred model topology or a live GPU meter.
 
-## Data honesty
+The renderer is capped at 30 fps and 1.5 device pixel ratio. Intersection and visibility observers stop animation offscreen and in background windows. ResizeObserver updates the camera and render buffer. Unmounting disposes all geometries, materials, listeners, observers and the WebGL context. Disabled effects, unsupported WebGL or context loss retain a static fingerprint.
 
-Every number in the interface comes from a run in this browser. With no run,
-values show `-` and say so; a sparkline appears only for a series that exists
-(latency). The interface does not invent activity, people, delta percentages,
-or "coming soon" controls. The live log is the real probe stream, and the
-`session.log` header shows how many lines the current session holds.
+The 3D and PDF chunks load separately. Intelligence pages also load lazily. The WebGL bundle remains roughly 133 KB gzip; Vite's default 500 KB raw chunk advisory is informational. No animation delays a control or a request.
 
-## Accessibility
+## Input and accessibility
 
-Visible labels for every field, native buttons and inputs, one `h1` per page
-with `h2` panels and `h3` steps, landmarks (`rail` nav, `main`, `footer`),
-`aria-current` on the active destination, `aria-live` on progress, keyboard
-reachable search (`Ctrl K`) with `Escape` to close, visible focus ring on every
-control, 38-40px control heights on desktop and 44px nav targets on narrow
-screens, and all motion (tilt, gauge fill, transitions) disabled under
-`prefers-reduced-motion`.
+Ctrl K opens keyboard search; arrows navigate results, Enter opens a result, and Escape dismisses it. Alt 1/2/3 opens command center, verification and reports. Ctrl comma opens Settings. F11 toggles fullscreen. Profile context actions support right click and Shift F10, arrow navigation and Escape. Native modal dialogs provide focus containment and Escape dismissal.
+
+RTL mirrors the rail, columns, inline spacing, alignment and directional arrows; Windows caption controls stay on their native edge. Persian display values use Persian numerals while identifiers and protocol data retain their literal representation. Both OS reduced-motion preferences and the explicit motion setting suppress ambient animation. Semantic markup, visible focus, labeled fields, sortable column headers and scrollable table regions are shared across workspaces.
+
+## Verification
+
+`npm run check`, `check:ui`, `check:desktop`, `npm test`, `build`, `build:ui` and `test:desktop` cover types, existing engines and desktop interactions. The Playwright suite traverses all twelve destinations in both locales at all three requested sizes, runs real adapters against a local test provider, checks database operations and exercises WebGL lifecycle and fallback. Production data never comes from that test provider automatically.
+
+`scripts/validate-windows.ps1 -Launch` runs the checks, Windows backend tests, MSVC installer build and opens the executable. The Windows validation workflow runs on pull requests or manual dispatch; it does not publish releases. Native title-bar behavior, mixed-monitor DPI, GPU drivers and Windows snap behavior still require a real Windows test session.

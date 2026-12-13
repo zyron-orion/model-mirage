@@ -20,3 +20,5 @@ docs/report/*.pdf
 src-tauri/target/
 src-tauri/gen/schemas/
 __pycache__/
+test-results/
+playwright-report/

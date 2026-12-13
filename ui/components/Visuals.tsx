@@ -1,8 +1,7 @@
 import { useId } from "react";
-import logoUrl from "../../assets/logo.png";
 
 export function BrandMarkM() {
-  return <img src={logoUrl} alt="" className="mm-brand-img" aria-hidden="true" draggable={false} />;
+  return <svg className="mm-brand-svg" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M5 24V8l11 11L27 8v16M10 24v-7m12 7v-7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /><path d="m11 8 5 5 5-5" stroke="#74d4dc" strokeWidth="1.4" strokeLinecap="round" /></svg>;
 }
 
 export function HologramBrain() {

@@ -16,6 +16,14 @@ interface Phrase {
  * engine sentence degrades to English rather than disappearing.
  */
 const ENUM_LABELS: Record<string, string> = {
+  "seed-unvalidated": "مرجع اولیهٔ اعتبارسنجی‌نشده",
+  experimental: "آزمایشی",
+  validated: "اعتبارسنجی‌شده",
+  "strong-match": "تطابق قوی",
+  "likely-match": "تطابق محتمل",
+  "partial-match": "تطابق نسبی",
+  "mismatch-detected": "ناسازگاری شناسایی شد",
+  "unknown-model": "مدل ناشناخته",
   "supports-claim": "به نفع ادعا",
   "contradicts-claim": "علیه ادعا",
   inconclusive: "نامشخص",
@@ -67,6 +75,32 @@ export function engineLabel(value: string, locale: Locale): string {
 }
 
 const PHRASES: Phrase[] = [
+  { pattern: /^All metrics come from the observed executions\. Time-to-first-token is unavailable without streaming adapters; cost is a lower bound when token usage is partially reported, and null when no pricing was supplied\.$/, render: () => "همهٔ معیارها از اجراهای مشاهده‌شده محاسبه می‌شوند. زمان نخستین توکن بدون اتصال جریانی در دسترس نیست؛ هزینه با گزارش ناقص توکن حداقل برآورد است و بدون تعرفه نامشخص می‌ماند." },
+  { pattern: /^Adversarial consistency is a signal for follow-up testing in fresh sessions, not proof that a provider detected the probes\.$/, render: () => "سازگاری آزمون خصمانه، نشانه‌ای برای بررسی در جلسه‌های تازه است؛ تشخیص کاوش‌ها توسط ارائه‌دهنده را اثبات نمی‌کند." },
+  { pattern: /^Equivalent prompts for (.+) produced mixed pass\/fail outcomes \((\d+)\/(\d+) passed\) under the same recorded settings\. Sampling, wrappers, or routing can contribute; this is not proof of probe-targeted deception\.$/, render: m => `پرسش‌های معادل ${m[1]} با تنظیمات یکسان نتایج متفاوت داشتند (${m[2]} از ${m[3]} موفق). نمونه‌گیری، واسط یا مسیریابی می‌تواند مؤثر باشد؛ این نشانه اثبات فریب نیست.` },
+  { pattern: /^Equivalent prompts for (.+) never repeated the same normalized answer across (\d+) executions under the same recorded settings\.$/, render: m => `پرسش‌های معادل ${m[1]} در ${m[2]} اجرا با تنظیمات یکسان، پاسخ نرمال‌شدهٔ یکسانی تکرار نکردند.` },
+  { pattern: /^Top family changed from (.+) to (.+)\. This is a behavior change signal, not proof that the underlying model changed\.$/, render: m => `خانوادهٔ برتر از ${m[1]} به ${m[2]} تغییر کرد. این نشانهٔ تغییر رفتار است و تغییر مدل زیربنایی را اثبات نمی‌کند.` },
+  { pattern: /^Verification status changed from (.+) to (.+)\.$/, render: m => `وضعیت اعتبارسنجی از «${engineLabel(m[1]!, "fa")}» به «${engineLabel(m[2]!, "fa")}» تغییر کرد.` },
+  { pattern: /^Evidence quality changed from (.+) to (.+)\.$/, render: m => `کیفیت شواهد از ${m[1]} به ${m[2]} تغییر کرد.` },
+  { pattern: /^Capability similarity changed from (.+) to (.+)\.$/, render: m => `شباهت توانایی از ${m[1]} به ${m[2]} تغییر کرد.` },
+  { pattern: /^Average latency rose from (\d+)ms to (\d+)ms\.$/, render: m => `میانگین تأخیر از ${m[1]} به ${m[2]} میلی‌ثانیه افزایش یافت.` },
+  { pattern: /^Seed naming metadata only; no behavioral samples have been collected for this profile\.$/, render: () => "این پروفایل فقط فرادادهٔ نام‌گذاری اولیه دارد؛ نمونهٔ رفتاری برای آن جمع‌آوری نشده است." },
+  { pattern: /^Sibling GPT releases can be difficult to distinguish from black-box text alone\.$/, render: () => "تشخیص نسخه‌های نزدیک GPT صرفاً از متن خروجی دشوار است." },
+  { pattern: /^Provider system prompts and tool wrappers can alter visible style\.$/, render: () => "دستورهای سیستمی ارائه‌دهنده و واسط ابزارها می‌توانند سبک پاسخ را تغییر دهند." },
+  { pattern: /^Gemini variants served through aggregators may hide provider-specific metadata\.$/, render: () => "گونه‌های Gemini در سرویس‌های واسط ممکن است فرادادهٔ اختصاصی ارائه‌دهنده را پنهان کنند." },
+  { pattern: /^Muse models are distinct from the Llama family and should not be merged into it\.$/, render: () => "مدل‌های Muse با خانوادهٔ Llama تفاوت دارند و نباید با آن ادغام شوند." },
+  { pattern: /^Many fine-tunes and quantizations share the Llama base family\.$/, render: () => "بسیاری از نسخه‌های تنظیم‌شده یا کم‌دقت از خانوادهٔ پایهٔ Llama استفاده می‌کنند." },
+  { pattern: /^Distilled variants can behave differently from full models in the same family\.$/, render: () => "نسخه‌های تقطیرشده ممکن است با مدل‌های کامل همان خانواده رفتار متفاوتی داشته باشند." },
+  { pattern: /^Qwen endpoints are often resold with different quantization and routing\.$/, render: () => "سرویس‌های Qwen اغلب با دقت عددی و مسیریابی متفاوت بازفروش می‌شوند." },
+  { pattern: /^Long-context routing can change behavior across endpoint configurations\.$/, render: () => "مسیریابی متن طولانی می‌تواند رفتار را در تنظیمات مختلف سرویس تغییر دهد." },
+  { pattern: /^Chinese and English behavior should be evaluated separately\.$/, render: () => "رفتار زبان‌های چینی و انگلیسی باید جداگانه ارزیابی شود." },
+  { pattern: /^Endpoint availability and routed variants vary by region and account\.$/, render: () => "دسترسی به سرویس و گونه‌های مسیریابی‌شده به منطقه و حساب بستگی دارد." },
+  { pattern: /^Model identifiers behind managed endpoints may be opaque\.$/, render: () => "شناسه‌های مدل در پشت سرویس‌های مدیریت‌شده ممکن است شفاف نباشند." },
+  { pattern: /^Managed endpoint behavior can differ from open benchmark results\.$/, render: () => "رفتار سرویس مدیریت‌شده ممکن است با نتایج بنچمارک عمومی تفاوت داشته باشد." },
+  { pattern: /^Open-weight and hosted variants may use different quantization\.$/, render: () => "نسخه‌های با وزن باز و میزبانی‌شده ممکن است دقت عددی متفاوتی داشته باشند." },
+  { pattern: /^Command-family behavior overlaps across small revisions\.$/, render: () => "رفتار نسخه‌های نزدیک خانوادهٔ Command همپوشانی دارد." },
+  { pattern: /^Search\/tool-enabled variants can change answer style substantially\.$/, render: () => "گونه‌های دارای جست‌وجو یا ابزار می‌توانند سبک پاسخ را به‌طور چشمگیر تغییر دهند." },
+  { pattern: /^Bedrock routing and guardrails can alter observable behavior\.$/, render: () => "مسیریابی و محدودیت‌های Bedrock می‌توانند رفتار مشاهده‌شده را تغییر دهند." },
   {
     pattern: /^Engines do not justify a firm claim \(agreement: (.+), supporting weight (\d+), opposing weight (\d+)\)\.$/,
     render: (m) => `موتورها ادعای قاطعی را توجیه نمی‌کنند (اتفاق: ${engineLabel(m[1]!, "fa")}، وزن حمایت ${m[2]}، وزن مخالفت ${m[3]}).`,

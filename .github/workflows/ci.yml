@@ -16,6 +16,9 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm run check:ui
+      - run: npm run check:desktop
       - run: npm test
       - run: npm run build
       - run: npm run build:ui
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:desktop

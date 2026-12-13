@@ -1,6 +1,6 @@
 {
   "name": "model-mirage",
-  "version": "0.1.9",
+  "version": "0.2.0",
   "private": true,
   "description": "Local-first fingerprinting for LLM provider endpoints. BYOK, no server.",
   "type": "module",
@@ -16,7 +16,9 @@
     "build:ui": "vite build",
     "check": "tsc -p tsconfig.json --noEmit",
     "check:ui": "tsc -p tsconfig.ui.json --noEmit",
+    "check:desktop": "tsc -p tsconfig.desktop.json --noEmit",
     "test": "node --import tsx --test tests/probes.test.ts tests/router.test.ts tests/scoring.test.ts tests/updates.test.ts tests/upgrades.test.ts tests/phase4.test.ts tests/regressions.test.ts tests/bugfixes.test.ts tests/engineering.test.ts",
+    "test:desktop": "playwright test",
     "dev:mock": "node examples/mock-provider.mjs",
     "dev:ui": "vite --host 127.0.0.1 --port 5173",
     "preview:ui": "vite preview --host 127.0.0.1 --port 4173",
@@ -26,10 +28,12 @@
     "start": "node dist/src/cli.js"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@tauri-apps/cli": "^2.13.1",
     "@types/node": "^24.0.0",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^6.3.1",
     "tsx": "^4.19.0",
     "typescript": "^5.8.0",
@@ -37,10 +41,13 @@
   },
   "dependencies": {
     "@fontsource-variable/geist-mono": "^5.3.1",
+    "@fontsource-variable/manrope": "^5.3.2",
+    "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-opener": "^2.7.3",
     "pdf-lib": "^1.17.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "shabnam-font": "^5.0.0"
+    "shabnam-font": "^5.0.0",
+    "three": "^0.187.0"
   }
 }

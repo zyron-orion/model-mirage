@@ -3,6 +3,17 @@
 All notable changes to ModelMirage are documented here.
 Versioning follows the tags in `package.json` / `src/version.ts`.
 
+## [0.2.0] - 2026-12-13
+
+### Added
+
+- Windows desktop redesign across twelve workspaces with Persian RTL and English LTR.
+- Lazy interactive Three.js core with bounded GPU resources and static fallback.
+- Native title bar, fullscreen shortcuts, searchable navigation and persistent appearance settings.
+- Fingerprint library import/export, sorting, profile dialogs and context actions.
+- Dedicated benchmark, trust, monitoring, adversarial and stress workspaces using existing engines.
+- Desktop browser coverage and native Windows build validation.
+
 ## [0.1.9] - 2026-12-13
 
 ### Fixed
