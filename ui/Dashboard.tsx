@@ -3,9 +3,9 @@ import { familyLabel } from "../src/fingerprint/family";
 import { REFERENCE_PROFILES } from "../src/reference/profiles";
 import type { ProviderAssessment, ProviderConfig } from "../src/types";
 import { APP_VERSION } from "../src/version";
+import { NeuralCore } from "./components/NeuralCore";
 import {
   ActivityModelBadge,
-  HologramBrain,
   MiniSparkline,
   NeonFingerprint,
 } from "./components/Visuals";
@@ -27,6 +27,9 @@ type Locale = "fa" | "en";
 type DashboardSection = "run" | "results" | "providers" | "updates";
 
 interface DashboardProps {
+  effects: boolean;
+  motion: boolean;
+  isRunning: boolean;
   providers: ProviderConfig[];
   history: RunSnapshot[];
   assessments: ProviderAssessment[];
@@ -39,10 +42,10 @@ interface DashboardProps {
 
 const LABELS = {
   en: {
-    welcomePrefix: "Welcome to",
-    welcomeAccent: "ModelMirage",
-    heroSubtitle: "Local model verification",
-    heroBody: "Check whether an endpoint behaves like the model it claims to serve.",
+    welcomePrefix: "See beyond",
+    welcomeAccent: "the model.",
+    heroSubtitle: "Verify identity. Understand behavior.",
+    heroBody: "Turn black-box endpoints into inspectable evidence. Your intelligence workspace, entirely on your machine.",
     startAnalysis: "Start New Analysis",
     systemStatus: "System status",
     operational: "Local workspace ready",
@@ -65,7 +68,7 @@ const LABELS = {
     startRun: "Run fingerprint",
     recentTitle: "Recent Activity",
     viewAll: "View all",
-    noRecent: "No completed run is stored in this browser yet.",
+    noRecent: "No completed run is stored in this workspace yet.",
     statusStrong: "Strong match",
     statusLikely: "Likely match",
     statusPartial: "Partial",
@@ -93,10 +96,10 @@ const LABELS = {
     upgradeButton: "Check updates",
   },
   fa: {
-    welcomePrefix: "به",
-    welcomeAccent: "ModelMirage",
-    heroSubtitle: "خوش آمدید",
-    heroBody: "بررسی کن که اندپوینت همان مدلی را اجرا می‌کند که ادعا می‌کند یا نه.",
+    welcomePrefix: "فراتر از نام،",
+    welcomeAccent: "هویت مدل.",
+    heroSubtitle: "اعتبارسنجی هویت؛ شناخت رفتار.",
+    heroBody: "سرویس‌های ناشناخته را به شواهد قابل بررسی تبدیل کنید؛ در فضای تحلیل اختصاصی، روی دستگاه خودتان.",
     startAnalysis: "شروع تحلیل جدید",
     systemStatus: "وضعیت سیستم",
     operational: "محیط لوکال آماده است",
@@ -119,7 +122,7 @@ const LABELS = {
     startRun: "اجرای تست مدل",
     recentTitle: "فعالیت‌های اخیر",
     viewAll: "مشاهده همه",
-    noRecent: "هنوز اجرای کاملی در این مرورگر ذخیره نشده است.",
+    noRecent: "هنوز اجرای کاملی در این فضای کاری ذخیره نشده است.",
     statusStrong: "تطابق قوی",
     statusLikely: "تطابق محتمل",
     statusPartial: "نسبی",
@@ -407,6 +410,9 @@ function ModelDna({
 }
 
 export function Dashboard({
+  effects,
+  motion,
+  isRunning,
   providers,
   history,
   assessments,
@@ -431,15 +437,17 @@ export function Dashboard({
 
   return (
     <div className="ref-dashboard">
+      <div className="workspace-heading dashboard-heading"><div><p className="desktop-eyebrow">{locale === "fa" ? "فضای تحلیل هوشمند" : "INTELLIGENCE WORKSPACE"}</p><h1>{locale === "fa" ? "مرکز فرماندهی" : "Command center"}</h1><p>{locale === "fa" ? "نمای یکپارچهٔ مدل‌ها، شواهد و سلامت سرویس‌های شما." : "A clear view of your models, evidence and endpoint health."}</p></div><span className={`data-badge ${isRunning ? "good" : ""}`}><i />{isRunning ? (locale === "fa" ? "تحلیل در حال اجرا" : "Analysis running") : (locale === "fa" ? "آمادهٔ تحلیل" : "Ready to analyze")}</span></div>
       <div className="ref-hero-grid">
-        <section className="ref-hero" aria-labelledby="dashboard-welcome-title">
+        <section className="ref-hero" aria-labelledby="dashboard-hero-title">
           <div className="ref-hero-copy">
-            <h1 id="dashboard-welcome-title">{t.welcomePrefix} <span>{t.welcomeAccent}</span> {locale === "fa" ? t.heroSubtitle : ""}</h1>
-            {locale === "en" ? <h2>{t.heroSubtitle}</h2> : null}
+            <span className="hero-kicker"><span />{locale === "fa" ? "موتور اعتبارسنجی مدل" : "MODEL VERIFICATION ENGINE"}</span>
+            <h2 id="dashboard-hero-title">{t.welcomePrefix}<br /><span>{t.welcomeAccent}</span></h2>
             <p>{t.heroBody}</p>
             <button type="button" className="ref-primary" onClick={() => onNavigate("run")}><PlaySolidIcon />{t.startAnalysis}</button>
+            <span className="hero-footnote">{locale === "fa" ? "کلید شخصی شما · بدون حساب کاربری · بدون تله‌متری" : "Bring your own key · No account · No telemetry"}</span>
           </div>
-          <div className="ref-brain"><HologramBrain /></div>
+          <div className="ref-brain"><NeuralCore enabled={effects} motion={motion} locale={locale} /></div>
         </section>
         <SystemStatus providers={providers} connectedCount={connectedCount} history={history} latencySeries={latencySeries} locale={locale} />
       </div>
@@ -470,6 +478,11 @@ export function Dashboard({
           <svg viewBox="0 0 300 150" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="upgrade-wave" x1="0" y1="1" x2="1" y2="0"><stop stopColor="#22D3EE" stopOpacity="0"/><stop offset=".55" stopColor="#A855F7"/><stop offset="1" stopColor="#818CF8" stopOpacity=".1"/></linearGradient></defs><path d="M-20 152C75 100 138 175 318-8M-8 165C90 90 151 158 310 5M45 163C118 91 180 144 320 8M100 164C142 97 215 124 318 21" fill="none" stroke="url(#upgrade-wave)" strokeWidth="2"/><path d="M130 160C188 95 213 114 320-12L320 160Z" fill="url(#upgrade-wave)" opacity=".12"/></svg>
         </section>
       </div>
+      <section className="endpoint-strip" aria-label={locale === "fa" ? "سرویس‌های تنظیم‌شده" : "Configured endpoints"}>
+        <span className="endpoint-strip-label"><ServerStackIcon />{locale === "fa" ? "ارائه‌دهندگان" : "PROVIDERS"}</span>
+        {providers.map(provider => <button type="button" key={provider.id} onClick={() => onNavigate("providers")} title={provider.baseUrl}><span className="endpoint-dot" /><span>{provider.label}</span><code>{provider.model || "—"}</code></button>)}
+        <button className="endpoint-manage" onClick={() => onNavigate("providers")}>{locale === "fa" ? "مدیریت" : "Manage"}<ArrowRightIcon /></button>
+      </section>
     </div>
   );
 }

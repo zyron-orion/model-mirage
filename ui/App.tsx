@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactElement } from "react";
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactElement } from "react";
 import { getProbeSuite } from "../src/fingerprint/probes";
 import { assessProvider, familyLabel } from "../src/fingerprint/scoring";
 import { executeProbe } from "../src/providers/executeProbe";
@@ -13,6 +13,8 @@ import { compareBenchmarks } from "../src/benchmark/benchmark";
 import { computeProviderTrust } from "../src/intelligence/providerTrust";
 import { engineLabel, localizeEngineText } from "./engineText";
 import { Dashboard } from "./Dashboard";
+import { NAVIGATION, isNavSection, isWorkspaceSection, sectionLabel, type NavSection, type DesktopPreferences } from "./navigation";
+import { WindowBar, toggleFullscreen } from "./components/WindowBar";
 import { BrandMarkM } from "./components/Visuals";
 import { PageHero, PageStat } from "./components/PageParts";
 import { ProviderOrbitVisual, RadarScanVisual, ResultEmptyVisual, ShieldFingerprintVisual, UpdateOrbitVisual } from "./components/PageVisuals";
@@ -29,6 +31,8 @@ import type {
   ProviderAssessment,
   ProviderConfig,
 } from "../src/types";
+
+const WorkspacePages = lazy(() => import("./WorkspacePages").then(module => ({ default: module.WorkspacePages })));
 
 const tauriGlobal = globalThis as unknown as {
   __TAURI_INTERNALS__?: unknown;
@@ -56,7 +60,6 @@ async function openExternal(url: string): Promise<void> {
 }
 
 type Locale = "fa" | "en";
-type NavSection = "dashboard" | "providers" | "run" | "results" | "updates";
 type ProviderDraft = ProviderConfig & { apiKey: string };
 type ConnectionState = "idle" | "testing" | "ok" | "error";
 
@@ -85,7 +88,7 @@ const STRINGS = {
     languageLabel: "Language",
     providersTitle: "Providers",
     providersIntro:
-      "Enter the endpoint you want to audit. Your key stays in this tab and is sent only to that endpoint.",
+      "Enter the endpoint you want to audit. Your key stays in this session and is sent only to that endpoint.",
     add: "Add provider",
     presetTitle: "Select a provider",
     primaryTarget: "Primary target",
@@ -103,7 +106,7 @@ const STRINGS = {
     testingConnection: "Testing...",
     testingConnectionStatus: "Testing connection...",
     notTested: "Not tested yet",
-    showKeys: "Show API keys in this tab",
+    showKeys: "Show API keys in this session",
     runTitle: "Run fingerprint",
     probeSuite: "Probe suite",
     quick: "Quick · 8 probes",
@@ -136,10 +139,10 @@ const STRINGS = {
     inspectorTitle: "Session inspector",
     sessionStatus: "Session status",
     recentRuns: "Recent runs",
-    noRecentRuns: "No completed run is stored in this browser yet.",
+    noRecentRuns: "No completed run is stored in this workspace yet.",
     securityTitle: "Local security model",
     securityBody:
-      "No account or telemetry. API keys stay in this tab and go only to the endpoint you entered. Scores remain experimental until a labeled reference dataset exists.",
+      "No account or telemetry. API keys stay in this session and go only to the endpoint you entered. Scores remain experimental until a labeled reference dataset exists.",
     stepConfigureBody: "Add the target endpoint and claimed model.",
     stepRunBody: "Run the selected probes against each provider separately.",
     stepReviewBody: "Inspect scores, evidence, metadata mismatches, and drift before trusting a claim.",
@@ -179,7 +182,7 @@ const STRINGS = {
     emptyResponse: "Empty response",
     requestFailed: "Request failed.",
     footerSecurity:
-      "Local-first prototype: analysis runs in the browser tab. Cloud requests go only to the Base URL above.",
+      "Private by design · Requests go only to the endpoints you configure.",
     footerScores:
       "Scores are estimates from behavior, latency, errors, and self-identification signals.",
     verdictConsistent: "Claim looks consistent",
@@ -353,7 +356,7 @@ const STRINGS = {
     languageLabel: "زبان",
     providersTitle: "پروایدرها",
     providersIntro:
-      "آدرس سرویسی را وارد کن که می‌خواهی بررسی شود. کلیدت در همین تب می‌ماند و فقط به همان آدرس ارسال می‌شود.",
+      "آدرس سرویسی را وارد کن که می‌خواهی بررسی شود. کلیدت در حافظهٔ همین جلسه می‌ماند و فقط به همان آدرس ارسال می‌شود.",
     add: "افزودن پروایدر",
     presetTitle: "انتخاب پروایدر",
     primaryTarget: "هدف اصلی",
@@ -371,7 +374,7 @@ const STRINGS = {
     testingConnection: "در حال تست...",
     testingConnectionStatus: "در حال تست اتصال...",
     notTested: "هنوز تست نشده",
-    showKeys: "نمایش کلیدها در این تب",
+    showKeys: "نمایش کلیدها در این جلسه",
     runTitle: "اجرای تست مدل",
     probeSuite: "مجموعه تست‌ها",
     quick: "سریع · 8 تست",
@@ -402,10 +405,10 @@ const STRINGS = {
     inspectorTitle: "بازرس نشست",
     sessionStatus: "وضعیت نشست",
     recentRuns: "اجراهای اخیر",
-    noRecentRuns: "هنوز اجرای کاملی در این مرورگر ذخیره نشده است.",
+    noRecentRuns: "هنوز اجرای کاملی در این فضای کاری ذخیره نشده است.",
     securityTitle: "مدل امنیتی لوکال",
     securityBody:
-      "بدون حساب و بدون ردیابی. کلید API فقط در همین تب می‌ماند و فقط به آدرسی که وارد کرده‌ای ارسال می‌شود. امتیازها تا زمان وجود دیتاست برچسب‌دار، آزمایشی می‌مانند.",
+      "بدون حساب و بدون ردیابی. کلید API فقط در حافظهٔ همین جلسه می‌ماند و فقط به آدرسی که وارد کرده‌ای ارسال می‌شود. امتیازها تا زمان وجود دیتاست برچسب‌دار، آزمایشی می‌مانند.",
     stepConfigureBody: "آدرس سرویس و مدل ادعایی را وارد کن.",
     stepRunBody: "تست‌های انتخاب‌شده را برای هر پروایدر به‌صورت جدا اجرا کن.",
     stepReviewBody: "امتیازها، شواهد، ناسازگاری متادیتا و تغییر رفتار را قبل از اعتماد بررسی کن.",
@@ -445,7 +448,7 @@ const STRINGS = {
     emptyResponse: "پاسخ خالی",
     requestFailed: "درخواست ناموفق بود.",
     footerSecurity:
-      "نسخه لوکال‌محور: تحلیل در تب مرورگر انجام می‌شود و درخواست ابری فقط به آدرس پایه بالا می‌رود.",
+      "حریم خصوصی از ابتدا؛ درخواست‌ها فقط به سرویس‌هایی که تنظیم می‌کنید ارسال می‌شوند.",
     footerScores: "امتیازها بر اساس رفتار، سرعت، خطاها و نشانه‌های هویت تخمین زده می‌شوند.",
     verdictConsistent: "ادعا سازگار به نظر می‌رسد",
     verdictMixed: "شواهد دوپهلو است",
@@ -965,7 +968,7 @@ export function App() {
   const t: Strings = STRINGS[locale];
   const [activeSection, setActiveSection] = useState<NavSection>(() => {
     const hash = window.location.hash.replace("#", "");
-    return hash === "dashboard" || hash === "providers" || hash === "run" || hash === "results" || hash === "updates"
+    return isNavSection(hash)
       ? hash
       : "dashboard";
   });
@@ -981,7 +984,7 @@ export function App() {
     const timer = setTimeout(() => setPendingDeleteId(null), 3500);
     return () => clearTimeout(timer);
   }, [pendingDeleteId]);
-  const [mode, setMode] = useState<"quick" | "full" | "stress">("full");
+  const [mode, setMode] = useState<"quick" | "full" | "stress">(() => window.location.hash === "#stress" ? "stress" : "full");
   const [rounds, setRounds] = useState(2);
   const [providerQuery, setProviderQuery] = useState("");
   const [maxRequests, setMaxRequests] = useState(200);
@@ -1017,6 +1020,19 @@ export function App() {
   const [jumpOpen, setJumpOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [preferences, setPreferences] = useState<DesktopPreferences>(() => {
+    try { const saved = JSON.parse(readStorage("modelmirage-desktop") || "{}"); return { effects: saved.effects !== false, motion: saved.motion !== false }; }
+    catch { return { effects: true, motion: true }; }
+  });
+  const [systemReducedMotion, setSystemReducedMotion] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setSystemReducedMotion(media.matches);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  useEffect(() => { writeStorage("modelmirage-desktop", JSON.stringify(preferences)); }, [preferences]);
+  useEffect(() => { if (activeSection === "stress") setMode("stress"); }, [activeSection]);
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -1039,7 +1055,7 @@ export function App() {
   useEffect(() => {
     const syncFromHash = () => {
       const hash = window.location.hash.replace("#", "");
-      if (hash === "dashboard" || hash === "run" || hash === "results" || hash === "updates" || hash === "providers") {
+      if (isNavSection(hash)) {
         setActiveSection(hash);
         window.scrollTo({ top: 0 });
       }
@@ -1055,6 +1071,16 @@ export function App() {
         searchRef.current?.focus();
         setJumpOpen(true);
       }
+      if ((event.ctrlKey || event.metaKey) && event.key === ",") {
+        event.preventDefault(); selectSection("settings");
+      }
+      if (event.altKey && ["1", "2", "3"].includes(event.key)) {
+        event.preventDefault(); selectSection(event.key === "1" ? "dashboard" : event.key === "2" ? "run" : "results");
+      }
+      if (event.key === "F11") {
+        event.preventDefault(); void toggleFullscreen().catch(() => {});
+      }
+      if (event.key === "Escape") { setNotificationsOpen(false); setJumpOpen(false); }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -1150,12 +1176,12 @@ export function App() {
 
   function selectSection(section: NavSection) {
     setActiveSection(section);
+    if (window.location.hash !== `#${section}`) window.location.hash = section;
     requestAnimationFrame(() => window.scrollTo({ top: 0 }));
   }
 
   function changeLocale(nextLocale: Locale) {
     setLocale(nextLocale);
-    setConnections({});
     setNotice("");
   }
 
@@ -1632,15 +1658,8 @@ export function App() {
   }).length;
   const connectionErrorCount = providers.filter((provider) => connections[provider.id]?.state === "error").length;
   const jumpNeedle = jumpQuery.trim().toLowerCase();
-  const pageMatches = jumpNeedle
-    ? ([
-        ["dashboard", t.navDashboard],
-        ["providers", t.navProviders],
-        ["run", t.navRun],
-        ["results", t.navResults],
-        ["updates", t.navUpdates],
-      ] as Array<[NavSection, string]>).filter(([, label]) => label.toLowerCase().includes(jumpNeedle))
-    : [];
+  const pageMatches = NAVIGATION.map(item => [item.key, item[locale]] as [NavSection, string])
+    .filter(([key, label]) => !jumpNeedle || `${key} ${label}`.toLowerCase().includes(jumpNeedle));
   const providerMatches = jumpNeedle
     ? providers
         .filter((provider) =>
@@ -1670,24 +1689,13 @@ export function App() {
     if (firstProvider) goToProviderFromSearch(firstProvider);
   }
 
-  const referenceNav: Array<{ key: NavSection; label: string; icon: ReactElement }> = [
-    { key: "dashboard", label: t.navDashboard, icon: <HomeIcon /> },
-    { key: "providers", label: t.navProviders, icon: <ServerStackIcon /> },
-    { key: "run", label: t.navRun, icon: <PlaySolidIcon /> },
-    {
-      key: "results",
-      label: t.navResults,
-      icon: <ActivityPulseIcon />,
-    },
-    {
-      key: "updates",
-      label: t.navUpdates,
-      icon: <RefreshIcon />,
-    },
-  ];
+  const referenceNav = ["workspace", "intelligence", "system"].flatMap(group =>
+    NAVIGATION.filter(item => item.group === group).map(item => ({ ...item, label: item[locale], icon: <item.icon /> }))
+  );
 
   return (
-    <div className="app" data-section={activeSection}>
+    <div className="app desktop-app" data-section={activeSection} data-motion={preferences.motion && !systemReducedMotion ? "full" : "reduced"}>
+      <WindowBar locale={locale} />
       {mobileNavOpen ? <button type="button" className="ref-nav-backdrop" aria-label={t.closeNav} onClick={() => setMobileNavOpen(false)} /> : null}
       <aside className={`rail${mobileNavOpen ? " mobile-open" : ""}`}>
         <a className="brand" href="#dashboard" onClick={() => { selectSection("dashboard"); setMobileNavOpen(false); }} aria-label="ModelMirage">
@@ -1695,8 +1703,11 @@ export function App() {
           <span className="brand-text"><strong>ModelMirage</strong><small>{t.brandSubtitle}</small></span>
           <button className="ref-nav-close" type="button" aria-label={t.closeNav} onClick={(event) => { event.preventDefault(); setMobileNavOpen(false); }}><CloseIcon /></button>
         </a>
+        <div className="workspace-switch"><span className="workspace-glyph">M</span><span><strong>{locale === "fa" ? "فضای کاری محلی" : "Local workspace"}</strong><small>{locale === "fa" ? "تحلیل هوش مصنوعی" : "Intelligence console"}</small></span><span className="workspace-online" /></div>
         <nav className="rail-nav" aria-label={t.workspaceLabel}>
           {referenceNav.map((item, index) => (
+            <div className="rail-entry" key={item.key}>
+            {index === 0 || referenceNav[index - 1]?.group !== item.group ? <p className="rail-group">{item.group === "workspace" ? (locale === "fa" ? "فضای کاری" : "WORKSPACE") : item.group === "intelligence" ? (locale === "fa" ? "آزمایشگاه هوش" : "INTELLIGENCE") : (locale === "fa" ? "سیستم" : "SYSTEM")}</p> : null}
             <a
               key={item.label}
               href={`#${item.key}`}
@@ -1706,7 +1717,8 @@ export function App() {
               onClick={() => { selectSection(item.key); setMobileNavOpen(false); }}
             >
               <span className="rail-icon">{item.icon}</span><span className="rail-text">{item.label}</span>
-            </a>
+              {item.key === "run" ? <span className="rail-key" aria-hidden="true"><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor"><path d="M4 12 12 4M4 4h8v8" /></svg></span> : item.key === "monitoring" && isRunning ? <span className="workspace-online" /> : null}
+            </a></div>
           ))}
         </nav>
         <div className="rail-foot">
@@ -1734,6 +1746,7 @@ export function App() {
 
       <div className="main">
         <header className="topbar">
+          <div className="desktop-breadcrumb"><span>{locale === "fa" ? "فضای کاری" : "Workspace"}</span><span>/</span><strong>{sectionLabel(activeSection, locale)}</strong></div>
           <button type="button" className="ref-menu-button" aria-label={t.openNav} onClick={() => setMobileNavOpen(true)}><MenuIcon /></button>
           <div
             className="search"
@@ -1756,6 +1769,10 @@ export function App() {
                 setJumpOpen(event.target.value.trim().length > 0);
               }}
               onKeyDown={(event) => {
+                if (event.key === "ArrowDown" && jumpOpen) {
+                  event.preventDefault();
+                  document.querySelector<HTMLButtonElement>("#search-results button")?.focus();
+                }
                 if (event.key === "Escape") {
                   event.preventDefault();
                   setJumpQuery("");
@@ -1769,15 +1786,24 @@ export function App() {
               placeholder={t.searchPlaceholder}
               autoComplete="off"
               spellCheck={false}
-              aria-expanded={jumpOpen && jumpNeedle.length > 0}
+              aria-expanded={jumpOpen}
               aria-controls="search-results"
               role="combobox"
               aria-autocomplete="list"
             />
             <kbd className="search-kbd mono" aria-hidden="true">Ctrl K</kbd>
 
-            {jumpOpen && jumpNeedle ? (
-              <div className="search-pop" id="search-results" role="listbox" aria-label={t.searchPlaceholder}>
+            {jumpOpen ? (
+              <div className="search-pop" id="search-results" role="listbox" aria-label={t.searchPlaceholder} onKeyDown={(event) => {
+                if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
+                  event.preventDefault();
+                  const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("button"));
+                  const current = buttons.indexOf(document.activeElement as HTMLButtonElement);
+                  const next = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1 : (current + (event.key === "ArrowDown" ? 1 : -1) + buttons.length) % buttons.length;
+                  buttons[next]?.focus();
+                }
+                if (event.key === "Escape") { event.stopPropagation(); setJumpOpen(false); searchRef.current?.focus(); }
+              }}>
                 {pageMatches.length ? (
                   <>
                     <p className="search-group">{t.searchPages}</p>
@@ -1826,6 +1852,7 @@ export function App() {
           </div>
 
           <div className="topbar-tools">
+            <span className="desktop-local"><i />{locale === "fa" ? "محلی و خصوصی" : "Local & private"}</span>
             <button
               type="button"
               className="icon-button ref-header-icon"
@@ -1867,6 +1894,7 @@ export function App() {
         </header>
 
         <main id="top" className="page">
+          {isWorkspaceSection(activeSection) ? <Suspense fallback={<div className="workspace-loading" role="status"><span />{locale === "fa" ? "در حال آماده‌سازی فضای کاری…" : "Preparing workspace…"}</div>}><WorkspacePages section={activeSection} locale={locale} assessments={assessments} history={runHistory} isRunning={isRunning} liveLog={liveLog} preferences={preferences} onPreferences={setPreferences} onLocale={changeLocale} onNavigate={selectSection} /></Suspense> : null}
           {(error || notice) ? (
             <div className="notice-stack">
               {error ? (
@@ -1886,6 +1914,9 @@ export function App() {
           {activeSection === "dashboard" ? (
             <Dashboard
               providers={providers}
+              effects={preferences.effects}
+              motion={preferences.motion && !systemReducedMotion}
+              isRunning={isRunning}
               history={runHistory}
               assessments={assessments}
               selected={selected}
@@ -2223,7 +2254,7 @@ export function App() {
             </div>
           ) : null}
 
-          {activeSection === "run" ? (
+          {activeSection === "run" || activeSection === "stress" ? (
             <div className="stack pg" id="run">
               <section className="page-section" aria-labelledby="run-title">
                 <PageHero
@@ -2231,8 +2262,8 @@ export function App() {
                   icon={<PlaySolidIcon />}
                   kicker={t.navGroupWorkspace}
                   titleId="run-title"
-                  title={t.runTitle}
-                  lead={t.leadRun}
+                  title={activeSection === "stress" ? sectionLabel("stress", locale) : sectionLabel("run", locale)}
+                  lead={activeSection === "stress" ? (locale === "fa" ? "ارزیابی مقاومت مدل در برابر متن طولانی، ابهام و محدودیت‌های دستور؛ با همان موتور واقعی اجرای کاوش‌ها." : "Pressure-test long context, ambiguity and instruction limits with the existing probe engine.") : t.leadRun}
                   art={<RadarScanVisual />}
                 >
                   <span className="pg-chip mono" dir="ltr">
@@ -2294,11 +2325,11 @@ export function App() {
                     <fieldset className="seg">
                       <legend className="field-label">{t.probeSuite}</legend>
                       <label className={mode === "quick" ? "seg-opt active" : "seg-opt"}>
-                        <input type="radio" name="probe-mode" checked={mode === "quick"} onChange={() => setMode("quick")} />
+                        <input type="radio" name="probe-mode" disabled={activeSection === "stress"} checked={mode === "quick"} onChange={() => setMode("quick")} />
                         <span>{t.quick}</span>
                       </label>
                       <label className={mode === "full" ? "seg-opt active" : "seg-opt"}>
-                        <input type="radio" name="probe-mode" checked={mode === "full"} onChange={() => setMode("full")} />
+                        <input type="radio" name="probe-mode" disabled={activeSection === "stress"} checked={mode === "full"} onChange={() => setMode("full")} />
                         <span>{t.full}</span>
                       </label>
                       <label className={mode === "stress" ? "seg-opt active" : "seg-opt"}>
