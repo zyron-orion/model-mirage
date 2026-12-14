@@ -7,7 +7,7 @@ import { NeuralCore } from "./components/NeuralCore";
 import {
   ActivityModelBadge,
   MiniSparkline,
-  NeonFingerprint,
+  ModelHelix,
 } from "./components/Visuals";
 import {
   ActivityPulseIcon,
@@ -394,7 +394,7 @@ function ModelDna({
   return (
     <section className="ref-card ref-dna" aria-labelledby="model-dna-title">
       <h2 id="model-dna-title">{t.dnaTitle}</h2>
-      <div className="ref-dna-visual"><NeonFingerprint /></div>
+      <div className="ref-dna-visual"><ModelHelix /></div>
       {selected ? (
         <div className="ref-dna-copy">
           <p dir="ltr">{selected.claimedModel || "—"}</p>

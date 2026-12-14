@@ -1,0 +1,13 @@
+.prism-light { filter: drop-shadow(0 0 5px #66eaff); }
+.prism { transition: filter .35s ease; }
+.prism:hover { filter: saturate(1.3) brightness(1.15); }
+@media (prefers-reduced-motion: no-preference) {
+  [data-motion="full"] .prism-spin { animation: prism-spin 32s linear infinite; }
+  [data-motion="full"] .prism-fast { animation-duration: 6s; }
+  [data-motion="full"] .prism-lift { animation: prism-lift 5s ease-in-out infinite alternate; }
+  [data-motion="full"] .prism-flow { animation: prism-flow 4s linear infinite; }
+}
+@keyframes prism-spin { to { transform: rotate(360deg); } }
+@keyframes prism-lift { from { transform: translateY(4px); } to { transform: translateY(-6px); } }
+@keyframes prism-flow { to { stroke-dashoffset: -252; } }
+.ref-dna-visual .prism { max-height: calc(100% - 8px); }

@@ -531,7 +531,6 @@
 
 /* ---------- scene motion ---------- */
 
-.pg-sweep { transform-box: fill-box; transform-origin: left center; animation: pg-sweep 7s linear infinite; }
 .pg-orbit { animation: pg-dash 12s linear infinite; }
 .pg-travel { opacity: 0; animation: pg-travel 3.6s linear infinite; }
 .pg-halo { transform-box: fill-box; transform-origin: center; animation: pg-halo 2.8s ease-out infinite; }
@@ -543,7 +542,6 @@
 /* Results empty state: the slot is square, so keep the scene off the hero's wide ratio. */
 .pg-empty-svg { width: 176px; max-width: 100%; height: auto; animation: page-art-in 650ms ease both; }
 
-@keyframes pg-sweep { to { transform: rotate(360deg); } }
 @keyframes pg-dash { to { stroke-dashoffset: -140; } }
 @keyframes pg-travel {
   0% { offset-distance: 0%; opacity: 0; }
@@ -561,7 +559,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pg-sweep, .pg-orbit, .pg-travel, .pg-halo, .pg-float { animation: none; }
+  .pg-orbit, .pg-travel, .pg-halo, .pg-float { animation: none; }
   .pg-travel { opacity: .9; }
   .pg .ref-primary, .pg .stat-icon { transition: none; }
 }

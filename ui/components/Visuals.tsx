@@ -150,48 +150,7 @@ export function HologramBrain() {
   );
 }
 
-export function NeonFingerprint() {
-  const uid = useId();
-  return (
-    <svg viewBox="0 0 180 180" fill="none" className="mm-dna-svg" aria-hidden="true">
-      <defs>
-        <radialGradient id={`${uid}-bg`} cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#7C3AED" stopOpacity="0.45" />
-          <stop offset="55%" stopColor="#3B82F6" stopOpacity="0.18" />
-          <stop offset="100%" stopColor="#141827" stopOpacity="0" />
-        </radialGradient>
-        <linearGradient id={`${uid}-line`} x1="35" y1="25" x2="145" y2="155" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#38BDF8" />
-          <stop offset="48%" stopColor="#A855F7" />
-          <stop offset="100%" stopColor="#22D3EE" />
-        </linearGradient>
-        <filter id={`${uid}-glow`} x="-25%" y="-25%" width="150%" height="150%">
-          <feGaussianBlur stdDeviation="3" result="blur" />
-          <feMerge>
-            <feMergeNode in="blur" />
-            <feMergeNode in="SourceGraphic" />
-          </feMerge>
-        </filter>
-      </defs>
-
-      <circle cx="90" cy="90" r="80" fill={`url(#${uid}-bg)`} />
-      <g stroke={`url(#${uid}-line)`} strokeWidth="2.1" strokeLinecap="round" filter={`url(#${uid}-glow)`}>
-        <path d="M90 30c-30 0-52 22-52 52 0 19-3 35-9 50" strokeDasharray="95 14 48 12" />
-        <path d="M90 30c30 0 52 22 52 52 0 18-3 36-10 53" strokeDasharray="110 14 40 12" />
-        <path d="M90 42c-23 0-40 17-40 40 0 18-3 34-9 48" strokeDasharray="78 10 42 10" />
-        <path d="M90 42c23 0 40 17 40 40 0 19-4 35-10 51" strokeDasharray="88 12 38 10" />
-        <path d="M90 54c-16 0-28 12-28 28 0 18-3 33-8 46" strokeDasharray="65 10 34 10" />
-        <path d="M90 54c16 0 28 12 28 28 0 18-3 34-9 48" strokeDasharray="72 10 30 10" />
-        <path d="M90 66c-9 0-17 7-17 16 0 17-2 31-7 45" />
-        <path d="M90 66c9 0 17 7 17 16 0 17-3 32-8 46" />
-        <path d="M90 78c-3.5 0-6 2.7-6 6 0 15-2 29-6 42" />
-        <path d="M90 78c3.5 0 6 2.7 6 6 0 15-2 29-5 42" />
-        <path d="M90 90c0 13-1 26-3 38" />
-      </g>
-    </svg>
-  );
-}
-
+export { ModelHelix } from "./PrismArt";
 export function MiniSparkline({
   points,
   color,
