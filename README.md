@@ -31,17 +31,143 @@ Files with `-setup` install the app (Start menu shortcut and uninstall entry); f
 
 The installer is not code-signed, so Windows SmartScreen may warn on first launch (choose **More info → Run anyway**). The desktop app is the same local-first GUI: it opens no ModelMirage server connection and sends probes only to the endpoint you configure.
 
-## Screenshots
+## Screenshots — v0.2.0
 
-The GUI defaults to Persian with a mirrored RTL layout and switches to English from the header; the screenshots below show the English locale, captured at 1920x1080 from the desktop build's web frontend.
+Full-page captures of all twelve workspaces, using a 1920×1080 desktop viewport. These are actual captures of the v0.2.0 web frontend, not native Windows window screenshots. Populated evidence comes from two verification runs against the repository’s deterministic **local test provider**, not a commercial model or fabricated production activity. No API key is included.
 
-![Dashboard after a run](docs/screenshots/dashboard-after-run.png)
+[Download all 24 full-resolution PNGs (English + Persian)](https://raw.githubusercontent.com/zyron-orion/model-mirage/main/docs/ModelMirage-v0.2.0-screenshots.zip)
 
-![Providers with known-provider presets](docs/screenshots/providers.png)
+### Command center
 
-![Fingerprint results](docs/screenshots/results.png)
+![Command center — ModelMirage v0.2.0](docs/screenshots/v0.2.0/dashboard-en.png)
 
-![Updates](docs/screenshots/updates.png)
+<details>
+<summary>فارسی — مرکز فرماندهی</summary>
+
+![مرکز فرماندهی — ModelMirage v0.2.0](docs/screenshots/v0.2.0/dashboard-fa.png)
+
+</details>
+
+### Model verification
+
+![Model verification — ModelMirage v0.2.0](docs/screenshots/v0.2.0/run-en.png)
+
+<details>
+<summary>فارسی — اعتبارسنجی مدل</summary>
+
+![اعتبارسنجی مدل — ModelMirage v0.2.0](docs/screenshots/v0.2.0/run-fa.png)
+
+</details>
+
+### Fingerprint database
+
+![Fingerprint database — ModelMirage v0.2.0](docs/screenshots/v0.2.0/database-en.png)
+
+<details>
+<summary>فارسی — پایگاه اثر انگشت</summary>
+
+![پایگاه اثر انگشت — ModelMirage v0.2.0](docs/screenshots/v0.2.0/database-fa.png)
+
+</details>
+
+### Benchmark lab
+
+![Benchmark lab — ModelMirage v0.2.0](docs/screenshots/v0.2.0/benchmark-en.png)
+
+<details>
+<summary>فارسی — آزمایشگاه بنچمارک</summary>
+
+![آزمایشگاه بنچمارک — ModelMirage v0.2.0](docs/screenshots/v0.2.0/benchmark-fa.png)
+
+</details>
+
+### Provider trust
+
+![Provider trust — ModelMirage v0.2.0](docs/screenshots/v0.2.0/trust-en.png)
+
+<details>
+<summary>فارسی — اعتماد به ارائه‌دهنده</summary>
+
+![اعتماد به ارائه‌دهنده — ModelMirage v0.2.0](docs/screenshots/v0.2.0/trust-fa.png)
+
+</details>
+
+### Monitoring
+
+![Monitoring — ModelMirage v0.2.0](docs/screenshots/v0.2.0/monitoring-en.png)
+
+<details>
+<summary>فارسی — پایش عملکرد</summary>
+
+![پایش عملکرد — ModelMirage v0.2.0](docs/screenshots/v0.2.0/monitoring-fa.png)
+
+</details>
+
+### Adversarial testing
+
+![Adversarial testing — ModelMirage v0.2.0](docs/screenshots/v0.2.0/adversarial-en.png)
+
+<details>
+<summary>فارسی — آزمون خصمانه</summary>
+
+![آزمون خصمانه — ModelMirage v0.2.0](docs/screenshots/v0.2.0/adversarial-fa.png)
+
+</details>
+
+### Stress lab
+
+![Stress lab — ModelMirage v0.2.0](docs/screenshots/v0.2.0/stress-en.png)
+
+<details>
+<summary>فارسی — آزمایشگاه استرس</summary>
+
+![آزمایشگاه استرس — ModelMirage v0.2.0](docs/screenshots/v0.2.0/stress-fa.png)
+
+</details>
+
+### Results and reports
+
+![Results and reports — ModelMirage v0.2.0](docs/screenshots/v0.2.0/results-en.png)
+
+<details>
+<summary>فارسی — نتایج و گزارش‌ها</summary>
+
+![نتایج و گزارش‌ها — ModelMirage v0.2.0](docs/screenshots/v0.2.0/results-fa.png)
+
+</details>
+
+### Providers
+
+![Providers — ModelMirage v0.2.0](docs/screenshots/v0.2.0/providers-en.png)
+
+<details>
+<summary>فارسی — ارائه‌دهندگان</summary>
+
+![ارائه‌دهندگان — ModelMirage v0.2.0](docs/screenshots/v0.2.0/providers-fa.png)
+
+</details>
+
+### Settings
+
+![Settings — ModelMirage v0.2.0](docs/screenshots/v0.2.0/settings-en.png)
+
+<details>
+<summary>فارسی — تنظیمات</summary>
+
+![تنظیمات — ModelMirage v0.2.0](docs/screenshots/v0.2.0/settings-fa.png)
+
+</details>
+
+### Updates
+
+![Updates — ModelMirage v0.2.0](docs/screenshots/v0.2.0/updates-en.png)
+
+<details>
+<summary>فارسی — به‌روزرسانی‌ها</summary>
+
+![به‌روزرسانی‌ها — ModelMirage v0.2.0](docs/screenshots/v0.2.0/updates-fa.png)
+
+</details>
 
 ## Why this exists
 
