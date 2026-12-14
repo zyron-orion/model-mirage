@@ -3,6 +3,12 @@
 All notable changes to ModelMirage are documented here.
 Versioning follows the tags in `package.json` / `src/version.ts`.
 
+## [0.2.1] - 2026-12-14
+
+### Changed
+
+- Redesigned the Model DNA helix, verification and stress radar, results shield, provider stack and update cube. Motion follows app and system preferences.
+
 ## [0.2.0] - 2026-12-13
 
 ### Added
