@@ -13,7 +13,7 @@ There is no ModelMirage server, account, telemetry, or maintainer-owned provider
 
 ## Status
 
-v0.1.9 is a TypeScript core with OpenAI-compatible, native Anthropic, and native Gemini adapters behind one probe contract. It includes deterministic quick and full probe suites, a bounded stress suite, sequential fallback for normal requests (never inside fingerprint runs), Markdown/JSON/CSV/PDF reports, a local mock provider for development without an API key, a Persian/English diagnostic GUI in `ui/`, and Windows desktop apps (Tauri, 64-bit and 32-bit) built from the same frontend.
+ModelMirage v0.2.1 uses a TypeScript core with OpenAI-compatible, native Anthropic, and native Gemini adapters behind one probe contract. It includes deterministic quick and full probe suites, a bounded stress suite, sequential fallback for normal requests (never inside fingerprint runs), Markdown/JSON/CSV/PDF reports, a local mock provider for development without an API key, a Persian/English diagnostic GUI in `ui/`, and Windows desktop apps (Tauri, 64-bit and 32-bit) built from the same frontend.
 
 Phase 4 adds an analytical layer on top of every assessment: versioned behavioral DNA with descriptive comparison, lineage/proximity clustering, 8-engine consensus with conflict reporting, hidden-routing analysis, explainable verification records, differential comparison, open-set unknown-model handling, adaptive benchmark planning, and a scientific-metrics library. Scores remain uncalibrated experimental similarities until a labeled dataset is validated. See `docs/PHASE4.md`.
 
@@ -21,151 +21,154 @@ Planned next: OS credential-store integration, a labeled reference dataset with 
 
 ## Download (Windows app)
 
-From the [latest release](https://github.com/zyron-orion/model-mirage/releases/latest) you can download:
+[ModelMirage v0.2.1 for Windows](https://github.com/zyron-orion/model-mirage/releases/tag/v0.2.1) includes five redesigned illustrations across six workspaces. The DNA helix, radar, verification shield, provider stack and update cube follow the app and system motion settings.
 
-- **64-bit Windows** (most PCs): `ModelMirage_0.1.9_x64-setup.exe` installer (recommended), or the portable `ModelMirage-x64-portable.exe`.
-- **32-bit Windows**: `ModelMirage_0.1.9_x86-setup.exe` installer, or the portable `ModelMirage-x86-portable.exe`.
-- `modelmirage-v0.1.9.zip` — the web UI build plus the CLI, for running from source artifacts.
+| Windows | Installer | Portable |
+| --- | --- | --- |
+| 64-bit (recommended) | [Setup](https://github.com/zyron-orion/model-mirage/releases/download/v0.2.1/ModelMirage_0.2.1_x64-setup.exe) | [Portable](https://github.com/zyron-orion/model-mirage/releases/download/v0.2.1/ModelMirage-x64-portable.exe) |
+| 32-bit | [Setup](https://github.com/zyron-orion/model-mirage/releases/download/v0.2.1/ModelMirage_0.2.1_x86-setup.exe) | [Portable](https://github.com/zyron-orion/model-mirage/releases/download/v0.2.1/ModelMirage-x86-portable.exe) |
 
 Files with `-setup` install the app (Start menu shortcut and uninstall entry); files with `-portable` run directly with no installation. The portable builds require the Microsoft Edge WebView2 runtime, which ships with current Windows 10/11 builds. The 32-bit build also runs on 64-bit Windows, but prefer the 64-bit build there.
 
 The installer is not code-signed, so Windows SmartScreen may warn on first launch (choose **More info → Run anyway**). The desktop app is the same local-first GUI: it opens no ModelMirage server connection and sends probes only to the endpoint you configure.
 
-## Screenshots — v0.2.0
+## Screenshots — v0.2.1
 
-Full-page captures of all twelve workspaces, using a 1920×1080 desktop viewport. These are actual captures of the v0.2.0 web frontend, not native Windows window screenshots. Populated evidence comes from two verification runs against the repository’s deterministic **local test provider**, not a commercial model or fabricated production activity. No API key is included.
+[View the five new illustrations together](docs/screenshots/prism-cards.png)
 
-[Download all 24 full-resolution PNGs (English + Persian)](https://raw.githubusercontent.com/zyron-orion/model-mirage/main/docs/ModelMirage-v0.2.0-screenshots.zip)
+Full-page captures of all twelve workspaces, using a 1920×1080 desktop viewport. These are actual captures of the v0.2.1 web frontend, not native Windows window screenshots. Populated evidence comes from two verification runs against the repository’s deterministic **local test provider**, not a commercial model or fabricated production activity. No API key is included.
+
+[Download all 24 full-resolution PNGs (English + Persian)](https://raw.githubusercontent.com/zyron-orion/model-mirage/main/docs/ModelMirage-v0.2.1-screenshots.zip)
 
 ### Command center
 
-![Command center — ModelMirage v0.2.0](docs/screenshots/v0.2.0/dashboard-en.png)
+![Command center — ModelMirage v0.2.1](docs/screenshots/v0.2.1/dashboard-en.png)
 
 <details>
 <summary>فارسی — مرکز فرماندهی</summary>
 
-![مرکز فرماندهی — ModelMirage v0.2.0](docs/screenshots/v0.2.0/dashboard-fa.png)
+![مرکز فرماندهی — ModelMirage v0.2.1](docs/screenshots/v0.2.1/dashboard-fa.png)
 
 </details>
 
 ### Model verification
 
-![Model verification — ModelMirage v0.2.0](docs/screenshots/v0.2.0/run-en.png)
+![Model verification — ModelMirage v0.2.1](docs/screenshots/v0.2.1/run-en.png)
 
 <details>
 <summary>فارسی — اعتبارسنجی مدل</summary>
 
-![اعتبارسنجی مدل — ModelMirage v0.2.0](docs/screenshots/v0.2.0/run-fa.png)
+![اعتبارسنجی مدل — ModelMirage v0.2.1](docs/screenshots/v0.2.1/run-fa.png)
 
 </details>
 
 ### Fingerprint database
 
-![Fingerprint database — ModelMirage v0.2.0](docs/screenshots/v0.2.0/database-en.png)
+![Fingerprint database — ModelMirage v0.2.1](docs/screenshots/v0.2.1/database-en.png)
 
 <details>
 <summary>فارسی — پایگاه اثر انگشت</summary>
 
-![پایگاه اثر انگشت — ModelMirage v0.2.0](docs/screenshots/v0.2.0/database-fa.png)
+![پایگاه اثر انگشت — ModelMirage v0.2.1](docs/screenshots/v0.2.1/database-fa.png)
 
 </details>
 
 ### Benchmark lab
 
-![Benchmark lab — ModelMirage v0.2.0](docs/screenshots/v0.2.0/benchmark-en.png)
+![Benchmark lab — ModelMirage v0.2.1](docs/screenshots/v0.2.1/benchmark-en.png)
 
 <details>
 <summary>فارسی — آزمایشگاه بنچمارک</summary>
 
-![آزمایشگاه بنچمارک — ModelMirage v0.2.0](docs/screenshots/v0.2.0/benchmark-fa.png)
+![آزمایشگاه بنچمارک — ModelMirage v0.2.1](docs/screenshots/v0.2.1/benchmark-fa.png)
 
 </details>
 
 ### Provider trust
 
-![Provider trust — ModelMirage v0.2.0](docs/screenshots/v0.2.0/trust-en.png)
+![Provider trust — ModelMirage v0.2.1](docs/screenshots/v0.2.1/trust-en.png)
 
 <details>
 <summary>فارسی — اعتماد به ارائه‌دهنده</summary>
 
-![اعتماد به ارائه‌دهنده — ModelMirage v0.2.0](docs/screenshots/v0.2.0/trust-fa.png)
+![اعتماد به ارائه‌دهنده — ModelMirage v0.2.1](docs/screenshots/v0.2.1/trust-fa.png)
 
 </details>
 
 ### Monitoring
 
-![Monitoring — ModelMirage v0.2.0](docs/screenshots/v0.2.0/monitoring-en.png)
+![Monitoring — ModelMirage v0.2.1](docs/screenshots/v0.2.1/monitoring-en.png)
 
 <details>
 <summary>فارسی — پایش عملکرد</summary>
 
-![پایش عملکرد — ModelMirage v0.2.0](docs/screenshots/v0.2.0/monitoring-fa.png)
+![پایش عملکرد — ModelMirage v0.2.1](docs/screenshots/v0.2.1/monitoring-fa.png)
 
 </details>
 
 ### Adversarial testing
 
-![Adversarial testing — ModelMirage v0.2.0](docs/screenshots/v0.2.0/adversarial-en.png)
+![Adversarial testing — ModelMirage v0.2.1](docs/screenshots/v0.2.1/adversarial-en.png)
 
 <details>
 <summary>فارسی — آزمون خصمانه</summary>
 
-![آزمون خصمانه — ModelMirage v0.2.0](docs/screenshots/v0.2.0/adversarial-fa.png)
+![آزمون خصمانه — ModelMirage v0.2.1](docs/screenshots/v0.2.1/adversarial-fa.png)
 
 </details>
 
 ### Stress lab
 
-![Stress lab — ModelMirage v0.2.0](docs/screenshots/v0.2.0/stress-en.png)
+![Stress lab — ModelMirage v0.2.1](docs/screenshots/v0.2.1/stress-en.png)
 
 <details>
 <summary>فارسی — آزمایشگاه استرس</summary>
 
-![آزمایشگاه استرس — ModelMirage v0.2.0](docs/screenshots/v0.2.0/stress-fa.png)
+![آزمایشگاه استرس — ModelMirage v0.2.1](docs/screenshots/v0.2.1/stress-fa.png)
 
 </details>
 
 ### Results and reports
 
-![Results and reports — ModelMirage v0.2.0](docs/screenshots/v0.2.0/results-en.png)
+![Results and reports — ModelMirage v0.2.1](docs/screenshots/v0.2.1/results-en.png)
 
 <details>
 <summary>فارسی — نتایج و گزارش‌ها</summary>
 
-![نتایج و گزارش‌ها — ModelMirage v0.2.0](docs/screenshots/v0.2.0/results-fa.png)
+![نتایج و گزارش‌ها — ModelMirage v0.2.1](docs/screenshots/v0.2.1/results-fa.png)
 
 </details>
 
 ### Providers
 
-![Providers — ModelMirage v0.2.0](docs/screenshots/v0.2.0/providers-en.png)
+![Providers — ModelMirage v0.2.1](docs/screenshots/v0.2.1/providers-en.png)
 
 <details>
 <summary>فارسی — ارائه‌دهندگان</summary>
 
-![ارائه‌دهندگان — ModelMirage v0.2.0](docs/screenshots/v0.2.0/providers-fa.png)
+![ارائه‌دهندگان — ModelMirage v0.2.1](docs/screenshots/v0.2.1/providers-fa.png)
 
 </details>
 
 ### Settings
 
-![Settings — ModelMirage v0.2.0](docs/screenshots/v0.2.0/settings-en.png)
+![Settings — ModelMirage v0.2.1](docs/screenshots/v0.2.1/settings-en.png)
 
 <details>
 <summary>فارسی — تنظیمات</summary>
 
-![تنظیمات — ModelMirage v0.2.0](docs/screenshots/v0.2.0/settings-fa.png)
+![تنظیمات — ModelMirage v0.2.1](docs/screenshots/v0.2.1/settings-fa.png)
 
 </details>
 
 ### Updates
 
-![Updates — ModelMirage v0.2.0](docs/screenshots/v0.2.0/updates-en.png)
+![Updates — ModelMirage v0.2.1](docs/screenshots/v0.2.1/updates-en.png)
 
 <details>
 <summary>فارسی — به‌روزرسانی‌ها</summary>
 
-![به‌روزرسانی‌ها — ModelMirage v0.2.0](docs/screenshots/v0.2.0/updates-fa.png)
+![به‌روزرسانی‌ها — ModelMirage v0.2.1](docs/screenshots/v0.2.1/updates-fa.png)
 
 </details>
 
